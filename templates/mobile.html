@@ -1,0 +1,1249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Smart Home Mobile Control</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-1: #0b1220;
+            --bg-2: #0e1b33;
+            --panel: rgba(255, 255, 255, 0.08);
+            --panel-border: rgba(255, 255, 255, 0.18);
+            --text: #eff6ff;
+            --muted: #b8c5d9;
+            --accent: #22d3ee;
+            --accent-2: #fb7185;
+            --ok: #22c55e;
+            --warn: #f59e0b;
+            --danger: #ef4444;
+            --card-shadow: 0 18px 40px rgba(2, 6, 23, 0.42);
+        }
+
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            margin: 0;
+            color: var(--text);
+            font-family: "Sora", sans-serif;
+            background:
+                radial-gradient(1200px 650px at 105% -15%, #0ea5e933 0%, #0000 65%),
+                radial-gradient(760px 520px at -5% 105%, #fb718533 0%, #0000 65%),
+                linear-gradient(165deg, var(--bg-1), var(--bg-2));
+            min-height: 100vh;
+            padding: 12px;
+        }
+
+        body.sidebar-open {
+            overflow: hidden;
+        }
+
+        .container {
+            max-width: 760px;
+            margin: 0 auto;
+            padding-bottom: 120px;
+        }
+
+        .panel {
+            background: var(--panel);
+            border: 1px solid var(--panel-border);
+            backdrop-filter: blur(18px);
+            border-radius: 20px;
+            box-shadow: var(--card-shadow);
+        }
+
+        .header {
+            padding: 16px;
+            margin-bottom: 12px;
+        }
+
+        .header-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .header-left {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .title {
+            font-size: 1.2rem;
+            font-weight: 800;
+            letter-spacing: 0.2px;
+            margin: 0;
+        }
+
+        .subtitle {
+            margin: 6px 0 0;
+            font-size: 0.82rem;
+            color: var(--muted);
+        }
+
+        .chip {
+            font-family: "JetBrains Mono", monospace;
+            font-size: 0.72rem;
+            letter-spacing: 0.04em;
+            border-radius: 999px;
+            padding: 7px 12px;
+            border: 1px solid transparent;
+            white-space: nowrap;
+        }
+
+        .chip.live {
+            background: #14532d;
+            border-color: #22c55e66;
+            color: #dcfce7;
+        }
+
+        .chip.offline {
+            background: #7f1d1d;
+            border-color: #ef444466;
+            color: #fee2e2;
+        }
+
+        .time {
+            margin-top: 10px;
+            font-family: "JetBrains Mono", monospace;
+            font-size: 0.74rem;
+            color: #dbeafe;
+            opacity: 0.9;
+        }
+
+        .section {
+            margin-bottom: 12px;
+            padding: 14px;
+        }
+
+        .section-title {
+            margin: 0 0 10px;
+            font-size: 0.9rem;
+            font-weight: 700;
+            color: #e2e8f0;
+            letter-spacing: 0.02em;
+        }
+
+        .mini-stats {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 8px;
+        }
+
+        .stat {
+            border-radius: 14px;
+            border: 1px solid #ffffff20;
+            background: #0f172a66;
+            padding: 10px;
+        }
+
+        .stat .label {
+            font-size: 0.7rem;
+            color: var(--muted);
+            margin-bottom: 4px;
+        }
+
+        .stat .value {
+            font-family: "JetBrains Mono", monospace;
+            font-size: 0.84rem;
+            font-weight: 700;
+        }
+
+        .button-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 8px;
+        }
+
+        button, select {
+            font-family: "Sora", sans-serif;
+        }
+
+        .btn {
+            border: 1px solid #ffffff2e;
+            border-radius: 14px;
+            background: #0f172a80;
+            color: #f8fafc;
+            font-size: 0.86rem;
+            font-weight: 700;
+            padding: 11px 10px;
+            cursor: pointer;
+            transition: transform 0.15s ease, background 0.2s ease;
+        }
+
+        .btn:active {
+            transform: scale(0.98);
+        }
+
+        .btn.primary {
+            background: linear-gradient(120deg, #06b6d4, #2563eb);
+            border-color: #60a5fa70;
+        }
+
+        .btn.warning {
+            background: linear-gradient(120deg, #f59e0b, #f97316);
+            border-color: #fbbf2470;
+        }
+
+        .btn.danger {
+            background: linear-gradient(120deg, #ef4444, #be123c);
+            border-color: #fb718570;
+        }
+
+        .btn.ghost {
+            background: #0b122066;
+        }
+
+        .ir-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 8px;
+            margin-top: 10px;
+        }
+
+        .ir-grid .btn {
+            font-size: 0.78rem;
+            padding: 10px 8px;
+        }
+
+        .field {
+            margin-bottom: 8px;
+        }
+
+        .field label {
+            display: block;
+            margin-bottom: 6px;
+            color: var(--muted);
+            font-size: 0.72rem;
+        }
+
+        select {
+            width: 100%;
+            background: #0b1220cc;
+            color: var(--text);
+            border: 1px solid #ffffff2d;
+            border-radius: 12px;
+            padding: 10px;
+            font-size: 0.85rem;
+        }
+
+        .ir-last {
+            font-family: "JetBrains Mono", monospace;
+            font-size: 0.74rem;
+            color: #dbeafe;
+            padding: 8px;
+            border-radius: 10px;
+            background: #0b122080;
+            border: 1px solid #ffffff20;
+            margin-top: 8px;
+        }
+
+        .cards {
+            display: grid;
+            gap: 10px;
+        }
+
+        .device-card {
+            border-radius: 15px;
+            border: 1px solid #ffffff22;
+            background: #0f172a82;
+            padding: 12px;
+        }
+
+        .device-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            margin-bottom: 8px;
+        }
+
+        .device-name {
+            font-size: 0.9rem;
+            font-weight: 700;
+            margin: 0;
+        }
+
+        .device-meta {
+            margin-top: 3px;
+            color: var(--muted);
+            font-size: 0.73rem;
+        }
+
+        .device-status {
+            font-family: "JetBrains Mono", monospace;
+            font-size: 0.72rem;
+            padding: 6px 9px;
+            border-radius: 999px;
+            border: 1px solid #ffffff26;
+            background: #0b122080;
+            white-space: nowrap;
+        }
+
+        .controls {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 8px;
+            margin-top: 6px;
+        }
+
+        .controls.triple {
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+
+        .controls .btn {
+            font-size: 0.8rem;
+            padding: 10px 8px;
+        }
+
+        .footer-nav {
+            position: fixed;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            padding: 10px 12px max(10px, env(safe-area-inset-bottom));
+            background: linear-gradient(180deg, #00000000, #020617f0 35%);
+        }
+
+        .footer-inner {
+            max-width: 760px;
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+
+        .link-btn {
+            text-decoration: none;
+            text-align: center;
+            display: block;
+        }
+
+        .icon-btn {
+            border: 1px solid #ffffff36;
+            background: #0f172a88;
+            color: #f8fafc;
+            border-radius: 12px;
+            inline-size: 42px;
+            block-size: 42px;
+            font-size: 1.1rem;
+            line-height: 1;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+        }
+
+        .hidden-view {
+            display: none;
+        }
+
+        .sidebar-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(2, 6, 23, 0.62);
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.2s ease;
+            z-index: 70;
+        }
+
+        .sidebar-overlay.open {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .sidebar {
+            position: fixed;
+            inset-block: 0;
+            inset-inline-start: 0;
+            inline-size: min(84vw, 320px);
+            border-radius: 0 22px 22px 0;
+            border-inline-start: 0;
+            transform: translateX(-105%);
+            transition: transform 0.22s ease;
+            z-index: 80;
+            padding: 14px;
+            overflow-y: auto;
+        }
+
+        .sidebar.open {
+            transform: translateX(0);
+        }
+
+        .sidebar-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            margin-bottom: 12px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid #ffffff20;
+        }
+
+        .sidebar-title {
+            margin: 0;
+            font-size: 0.95rem;
+            font-weight: 700;
+            letter-spacing: 0.03em;
+        }
+
+        .side-nav {
+            display: grid;
+            gap: 8px;
+        }
+
+        .side-item {
+            border: 1px solid #ffffff26;
+            border-radius: 12px;
+            background: #0f172a82;
+            color: #f8fafc;
+            padding: 11px 12px;
+            font-size: 0.84rem;
+            font-weight: 700;
+            text-align: start;
+            cursor: pointer;
+            text-decoration: none;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .side-item.active {
+            background: linear-gradient(120deg, #0ea5e9, #2563eb);
+            border-color: #60a5fa88;
+        }
+
+        .side-badge {
+            font-family: "JetBrains Mono", monospace;
+            font-size: 0.68rem;
+            padding: 3px 7px;
+            border-radius: 999px;
+            background: #0b12208a;
+            border: 1px solid #ffffff2a;
+        }
+
+        .feed-list {
+            display: grid;
+            gap: 8px;
+        }
+
+        .feed-item {
+            border-radius: 12px;
+            border: 1px solid #ffffff20;
+            background: #0f172a7a;
+            padding: 9px 10px;
+        }
+
+        .feed-title {
+            font-size: 0.8rem;
+            font-weight: 700;
+            margin-bottom: 3px;
+        }
+
+        .feed-meta {
+            font-size: 0.7rem;
+            color: var(--muted);
+            font-family: "JetBrains Mono", monospace;
+        }
+
+        .alert-high {
+            border-color: #ef44447a;
+            background: #7f1d1d40;
+        }
+
+        .alert-medium {
+            border-color: #f59e0b77;
+            background: #78350f3e;
+        }
+
+        .alert-ok {
+            border-color: #22c55e66;
+            background: #14532d42;
+        }
+
+        @media (min-width: 640px) {
+            body {
+                padding: 18px;
+            }
+
+            .title {
+                font-size: 1.45rem;
+            }
+
+            .button-grid {
+                grid-template-columns: repeat(4, minmax(0, 1fr));
+            }
+
+            .mini-stats {
+                grid-template-columns: repeat(4, minmax(0, 1fr));
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="sidebar-overlay" class="sidebar-overlay" onclick="closeSidebar()"></div>
+    <aside id="sidebar" class="sidebar panel" aria-label="Mobile Navigation">
+        <div class="sidebar-head">
+            <h2 class="sidebar-title">Navigation</h2>
+            <button class="icon-btn" type="button" onclick="closeSidebar()" aria-label="Close menu">✕</button>
+        </div>
+        <nav class="side-nav">
+            <button id="nav-home" class="side-item active" type="button" onclick="openView('home')">
+                <span>Home</span>
+                <span class="side-badge">LIVE</span>
+            </button>
+            <button id="nav-notification" class="side-item" type="button" onclick="openView('notification')">
+                <span>Notification</span>
+                <span id="nav-notification-count" class="side-badge">0</span>
+            </button>
+            <button id="nav-alert" class="side-item" type="button" onclick="openView('alert')">
+                <span>Alert</span>
+                <span id="nav-alert-count" class="side-badge">0</span>
+            </button>
+            <a id="nav-dashboard" class="side-item" href="/">
+                <span>Dashboard</span>
+                <span class="side-badge">OPEN</span>
+            </a>
+        </nav>
+    </aside>
+
+    <div class="container">
+        <header class="panel header">
+            <div class="header-top">
+                <div class="header-left">
+                    <button class="icon-btn" type="button" onclick="toggleSidebar()" aria-label="Open menu">☰</button>
+                    <div>
+                        <h1 class="title">Home Automation Mobile</h1>
+                        <p class="subtitle">Live shared control with your desktop dashboard</p>
+                    </div>
+                </div>
+                <span id="live-chip" class="chip offline">SYNC OFFLINE</span>
+            </div>
+            <div class="time" id="sync-time">Last sync: never</div>
+        </header>
+
+        <div id="view-home">
+            <section class="panel section">
+                <h2 class="section-title">Quick Scenes</h2>
+                <div class="button-grid">
+                    <button class="btn primary" onclick="applyScene('all_on_lights')">Lights ON</button>
+                    <button class="btn warning" onclick="applyScene('all_off')">All OFF</button>
+                    <button class="btn ghost" onclick="applyScene('lock_all')">Lock All</button>
+                    <button class="btn ghost" onclick="applyScene('unlock_all')">Unlock All</button>
+                </div>
+            </section>
+
+            <section class="panel section">
+                <h2 class="section-title">IR Remote (Software Bridge)</h2>
+                <div class="field">
+                    <label for="ir-target">Target Device</label>
+                    <select id="ir-target" onchange="setIrTarget(this.value)"></select>
+                </div>
+                <div class="ir-grid">
+                    <button class="btn" onclick="sendIr('power')">Power</button>
+                    <button class="btn" onclick="sendIr('mode')">Mode</button>
+                    <button class="btn danger" onclick="sendIr('all_off')">All Off</button>
+                    <button class="btn" onclick="sendIr('temp_up')">Temp +</button>
+                    <button class="btn" onclick="sendIr('temp_down')">Temp -</button>
+                    <button class="btn" onclick="sendIr('fan_up')">Fan +</button>
+                    <button class="btn" onclick="sendIr('fan_down')">Fan -</button>
+                    <button class="btn" onclick="sendIr('lock')">Lock</button>
+                    <button class="btn" onclick="sendIr('unlock')">Unlock</button>
+                </div>
+                <div id="ir-last" class="ir-last">Last IR: none</div>
+            </section>
+
+            <section class="panel section">
+                <h2 class="section-title">System Snapshot</h2>
+                <div class="mini-stats" id="stats-grid">
+                    <div class="stat"><div class="label">LIGHTS</div><div class="value">0 / 0</div></div>
+                    <div class="stat"><div class="label">FANS</div><div class="value">0 / 0</div></div>
+                    <div class="stat"><div class="label">AC</div><div class="value">0 / 0</div></div>
+                    <div class="stat"><div class="label">LOCKS</div><div class="value">0 / 0</div></div>
+                </div>
+            </section>
+
+            <section class="panel section">
+                <h2 class="section-title">Device Control</h2>
+                <div id="device-cards" class="cards"></div>
+            </section>
+        </div>
+
+        <section id="view-notification" class="panel section hidden-view">
+            <h2 class="section-title">Notifications</h2>
+            <div id="notifications-list" class="feed-list">
+                <div class="feed-item">
+                    <div class="feed-title">No notifications yet</div>
+                    <div class="feed-meta">Waiting for device events...</div>
+                </div>
+            </div>
+        </section>
+
+        <section id="view-alert" class="panel section hidden-view">
+            <h2 class="section-title">Alerts</h2>
+            <div id="alerts-list" class="feed-list">
+                <div class="feed-item alert-ok">
+                    <div class="feed-title">No active alerts</div>
+                    <div class="feed-meta">System is healthy.</div>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <div class="footer-nav">
+        <div class="footer-inner">
+            <a id="desktop-link" class="btn link-btn ghost" href="/">Desktop Dashboard</a>
+            <button class="btn link-btn primary" onclick="reloadNow()">Refresh</button>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE_STORAGE_KEY = 'smartHomeApiBaseUrl';
+
+        function normalizeApiBaseUrl(value) {
+            const raw = String(value || '').trim();
+            if (!raw) return '';
+            return raw.replace(/\/+$/, '');
+        }
+
+        function resolveApiBaseUrl() {
+            const searchParams = new URLSearchParams(window.location.search);
+            const queryBase = normalizeApiBaseUrl(searchParams.get('api_base'));
+            if (queryBase) {
+                try {
+                    localStorage.setItem(API_BASE_STORAGE_KEY, queryBase);
+                } catch {}
+                return queryBase;
+            }
+
+            try {
+                return normalizeApiBaseUrl(localStorage.getItem(API_BASE_STORAGE_KEY));
+            } catch {
+                return '';
+            }
+        }
+
+        const API_BASE_URL = resolveApiBaseUrl();
+
+        function buildApiUrl(path) {
+            if (typeof path !== 'string' || !path) return path;
+            if (/^https?:\/\//i.test(path)) return path;
+            const normalizedPath = path.startsWith('/') ? path : `/${path}`;
+            return API_BASE_URL ? `${API_BASE_URL}${normalizedPath}` : normalizedPath;
+        }
+
+        function syncDesktopLink() {
+            const desktopLink = document.getElementById('desktop-link');
+            if (!desktopLink || !API_BASE_URL) return;
+            desktopLink.href = `/?api_base=${encodeURIComponent(API_BASE_URL)}`;
+        }
+
+        const state = {
+            devices: [],
+            history: [],
+            alerts: [],
+            irTargetId: null,
+            irLast: 'none',
+            activeView: 'home',
+            sidebarOpen: false,
+            pollTimer: null,
+            requestInFlight: false
+        };
+
+        const typeOrder = ['light', 'fan', 'ac', 'lock', 'cctv'];
+        const typeIcon = {
+            light: 'LIGHT',
+            fan: 'FAN',
+            ac: 'AC',
+            lock: 'LOCK',
+            cctv: 'CCTV'
+        };
+
+        function toggleSidebar(forceOpen = null) {
+            const shouldOpen = forceOpen == null ? !state.sidebarOpen : Boolean(forceOpen);
+            state.sidebarOpen = shouldOpen;
+
+            const sidebar = document.getElementById('sidebar');
+            const overlay = document.getElementById('sidebar-overlay');
+            if (sidebar) sidebar.classList.toggle('open', shouldOpen);
+            if (overlay) overlay.classList.toggle('open', shouldOpen);
+            document.body.classList.toggle('sidebar-open', shouldOpen);
+        }
+
+        function closeSidebar() {
+            toggleSidebar(false);
+        }
+
+        function openView(view) {
+            state.activeView = view;
+            closeSidebar();
+            renderActiveView();
+            renderSidebarState();
+        }
+
+        function renderActiveView() {
+            const showHome = state.activeView === 'home';
+            const showNotification = state.activeView === 'notification';
+            const showAlert = state.activeView === 'alert';
+
+            const home = document.getElementById('view-home');
+            const notification = document.getElementById('view-notification');
+            const alert = document.getElementById('view-alert');
+
+            if (home) home.classList.toggle('hidden-view', !showHome);
+            if (notification) notification.classList.toggle('hidden-view', !showNotification);
+            if (alert) alert.classList.toggle('hidden-view', !showAlert);
+        }
+
+        function renderSidebarState() {
+            const navHome = document.getElementById('nav-home');
+            const navNotification = document.getElementById('nav-notification');
+            const navAlert = document.getElementById('nav-alert');
+            const navNotificationCount = document.getElementById('nav-notification-count');
+            const navAlertCount = document.getElementById('nav-alert-count');
+
+            if (navHome) navHome.classList.toggle('active', state.activeView === 'home');
+            if (navNotification) navNotification.classList.toggle('active', state.activeView === 'notification');
+            if (navAlert) navAlert.classList.toggle('active', state.activeView === 'alert');
+
+            if (navNotificationCount) {
+                navNotificationCount.textContent = String(Math.min(99, state.history.length));
+            }
+            if (navAlertCount) {
+                navAlertCount.textContent = String(Math.min(99, state.alerts.length));
+            }
+        }
+
+        function formatTimestamp(value) {
+            if (!value) return 'Unknown time';
+            const date = new Date(value);
+            if (Number.isNaN(date.getTime())) return 'Unknown time';
+            return `${date.toLocaleTimeString()} ${date.toLocaleDateString()}`;
+        }
+
+        function renderNotifications() {
+            const root = document.getElementById('notifications-list');
+            if (!root) return;
+
+            if (!state.history.length) {
+                root.innerHTML = `
+                    <div class="feed-item">
+                        <div class="feed-title">No notifications yet</div>
+                        <div class="feed-meta">Waiting for device events...</div>
+                    </div>
+                `;
+                return;
+            }
+
+            root.innerHTML = state.history.slice(0, 20).map(item => `
+                <div class="feed-item">
+                    <div class="feed-title">${item.action || 'Device update'}</div>
+                    <div class="feed-meta">${item.device_name || 'System'} • ${formatTimestamp(item.timestamp)}</div>
+                </div>
+            `).join('');
+        }
+
+        function buildAlerts() {
+            const alerts = [];
+
+            state.devices.filter(d => d.type === 'lock').forEach(lock => {
+                if (!Boolean(lock.status.locked)) {
+                    alerts.push({
+                        level: 'high',
+                        title: `${lock.name} is OPEN`,
+                        meta: 'Security alert'
+                    });
+                }
+            });
+
+            state.devices.filter(d => d.type === 'cctv').forEach(camera => {
+                if (!Boolean(camera.status.on)) {
+                    alerts.push({
+                        level: 'medium',
+                        title: `${camera.name} is OFF`,
+                        meta: 'Camera monitoring paused'
+                    });
+                }
+            });
+
+            state.devices.filter(d => d.type === 'ac').forEach(ac => {
+                const acOn = Boolean(ac.status.on);
+                const temp = Number(ac.status.temp || 22);
+                if (acOn && temp >= 28) {
+                    alerts.push({
+                        level: 'medium',
+                        title: `${ac.name} set to ${temp}C`,
+                        meta: 'High cooling load'
+                    });
+                }
+            });
+
+            state.alerts = alerts;
+        }
+
+        function renderAlerts() {
+            const root = document.getElementById('alerts-list');
+            if (!root) return;
+
+            if (!state.alerts.length) {
+                root.innerHTML = `
+                    <div class="feed-item alert-ok">
+                        <div class="feed-title">No active alerts</div>
+                        <div class="feed-meta">System is healthy.</div>
+                    </div>
+                `;
+                return;
+            }
+
+            root.innerHTML = state.alerts.slice(0, 20).map(alert => `
+                <div class="feed-item ${alert.level === 'high' ? 'alert-high' : 'alert-medium'}">
+                    <div class="feed-title">${alert.title}</div>
+                    <div class="feed-meta">${alert.meta}</div>
+                </div>
+            `).join('');
+        }
+
+        function byTypeOrder(a, b) {
+            return typeOrder.indexOf(a.type) - typeOrder.indexOf(b.type);
+        }
+
+        function getDevicesByType(type) {
+            return state.devices.filter(d => d.type === type);
+        }
+
+        function isOn(device) {
+            if (device.type === 'lock') {
+                return !Boolean(device.status.locked);
+            }
+            return Boolean(device.status.on);
+        }
+
+        function acStatusText(device) {
+            const on = isOn(device);
+            if (!on) return 'OFF';
+            const temp = Number(device.status.temp || 22);
+            const mode = String(device.status.mode || 'cool').toUpperCase();
+            return `${temp}C ${mode}`;
+        }
+
+        function fanStatusText(device) {
+            const on = isOn(device);
+            if (!on) return 'OFF';
+            return `${Number(device.status.speed || 0)}%`;
+        }
+
+        function cctvStatusText(device) {
+            return isOn(device) ? 'LIVE' : 'OFF';
+        }
+
+        function lockStatusText(device) {
+            return Boolean(device.status.locked) ? 'LOCKED' : 'OPEN';
+        }
+
+        function genericStatusText(device) {
+            if (device.type === 'ac') return acStatusText(device);
+            if (device.type === 'fan') return fanStatusText(device);
+            if (device.type === 'lock') return lockStatusText(device);
+            if (device.type === 'cctv') return cctvStatusText(device);
+            return isOn(device) ? 'ON' : 'OFF';
+        }
+
+        async function apiFetch(path, options = {}) {
+            const response = await fetch(buildApiUrl(path), {
+                headers: { 'Content-Type': 'application/json' },
+                ...options
+            });
+
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}`);
+            }
+
+            return response.json();
+        }
+
+        function getDeviceById(id) {
+            return state.devices.find(d => d.id === Number(id)) || null;
+        }
+
+        async function postDeviceStatus(device, patch, action) {
+            if (!device) return;
+            const status = { ...device.status, ...patch };
+            await apiFetch(`/api/device/${device.id}/status`, {
+                method: 'POST',
+                body: JSON.stringify({ status, action })
+            });
+        }
+
+        async function updateDevices() {
+            if (state.requestInFlight) return;
+            state.requestInFlight = true;
+
+            try {
+                const [devicesPayload, historyPayload] = await Promise.all([
+                    apiFetch('/api/devices'),
+                    apiFetch('/api/history').catch(() => [])
+                ]);
+
+                state.devices = Array.isArray(devicesPayload)
+                    ? devicesPayload
+                        .filter(d => ['light', 'fan', 'ac', 'lock', 'cctv'].includes(d.type))
+                        .sort(byTypeOrder)
+                    : [];
+
+                state.history = Array.isArray(historyPayload) ? historyPayload : [];
+
+                if (!state.devices.some(d => d.id === state.irTargetId)) {
+                    const preferred = state.devices.find(d => d.type === 'ac') || state.devices[0] || null;
+                    state.irTargetId = preferred ? preferred.id : null;
+                }
+
+                buildAlerts();
+                renderAll();
+                setLiveChip(true);
+            } catch {
+                setLiveChip(false);
+            } finally {
+                state.requestInFlight = false;
+            }
+        }
+
+        function setLiveChip(ok) {
+            const chip = document.getElementById('live-chip');
+            const syncTime = document.getElementById('sync-time');
+            if (!chip || !syncTime) return;
+
+            if (ok) {
+                chip.className = 'chip live';
+                chip.textContent = 'SYNC LIVE';
+                syncTime.textContent = `Last sync: ${new Date().toLocaleTimeString()}`;
+            } else {
+                chip.className = 'chip offline';
+                chip.textContent = 'SYNC OFFLINE';
+            }
+        }
+
+        function renderStats() {
+            const stat = type => {
+                const list = getDevicesByType(type);
+                const onCount = list.filter(isOn).length;
+                return `${onCount} / ${list.length}`;
+            };
+
+            const grid = document.getElementById('stats-grid');
+            if (!grid) return;
+
+            grid.innerHTML = `
+                <div class="stat"><div class="label">LIGHTS</div><div class="value">${stat('light')}</div></div>
+                <div class="stat"><div class="label">FANS</div><div class="value">${stat('fan')}</div></div>
+                <div class="stat"><div class="label">AC</div><div class="value">${stat('ac')}</div></div>
+                <div class="stat"><div class="label">LOCKS</div><div class="value">${stat('lock')}</div></div>
+            `;
+        }
+
+        function renderIrTargetOptions() {
+            const select = document.getElementById('ir-target');
+            if (!select) return;
+
+            const list = state.devices.filter(d => ['light', 'fan', 'ac', 'lock'].includes(d.type));
+            select.innerHTML = list.map(d => `<option value="${d.id}">${d.name}</option>`).join('');
+            if (state.irTargetId != null) {
+                select.value = String(state.irTargetId);
+            }
+        }
+
+        function renderDevices() {
+            const root = document.getElementById('device-cards');
+            if (!root) return;
+
+            root.innerHTML = state.devices.map(device => {
+                const powerLabel = device.type === 'lock'
+                    ? (Boolean(device.status.locked) ? 'Unlock' : 'Lock')
+                    : (isOn(device) ? 'Turn OFF' : 'Turn ON');
+
+                let extraControls = '';
+                if (device.type === 'fan') {
+                    extraControls = `
+                        <div class="controls triple">
+                            <button class="btn" onclick="fanAdjust(${device.id}, -10)">-10%</button>
+                            <button class="btn" onclick="fanAdjust(${device.id}, 10)">+10%</button>
+                            <button class="btn ghost" onclick="setFanSpeed(${device.id}, 0)">Stop</button>
+                        </div>
+                    `;
+                }
+
+                if (device.type === 'ac') {
+                    extraControls = `
+                        <div class="controls triple">
+                            <button class="btn" onclick="acTemp(${device.id}, -1)">Temp -</button>
+                            <button class="btn" onclick="acTemp(${device.id}, 1)">Temp +</button>
+                            <button class="btn" onclick="acMode(${device.id})">Mode</button>
+                        </div>
+                    `;
+                }
+
+                return `
+                    <article class="device-card">
+                        <div class="device-head">
+                            <div>
+                                <h3 class="device-name">${device.name}</h3>
+                                <div class="device-meta">${typeIcon[device.type] || device.type.toUpperCase()} • ID ${device.id}</div>
+                            </div>
+                            <span class="device-status">${genericStatusText(device)}</span>
+                        </div>
+                        <div class="controls">
+                            <button class="btn ${isOn(device) ? 'danger' : 'primary'}" onclick="toggleDevice(${device.id})">${powerLabel}</button>
+                            <button class="btn ghost" onclick="selectIrTarget(${device.id})">Target IR</button>
+                        </div>
+                        ${extraControls}
+                    </article>
+                `;
+            }).join('');
+        }
+
+        function renderAll() {
+            renderStats();
+            renderIrTargetOptions();
+            renderDevices();
+            renderNotifications();
+            renderAlerts();
+            renderActiveView();
+            renderSidebarState();
+            const irLast = document.getElementById('ir-last');
+            if (irLast) {
+                irLast.textContent = `Last IR: ${state.irLast}`;
+            }
+        }
+
+        function setIrTarget(id) {
+            state.irTargetId = Number(id);
+        }
+
+        function selectIrTarget(id) {
+            state.irTargetId = Number(id);
+            renderIrTargetOptions();
+        }
+
+        async function toggleDevice(id) {
+            const device = getDeviceById(id);
+            if (!device) return;
+
+            if (device.type === 'lock') {
+                const locked = !Boolean(device.status.locked);
+                await postDeviceStatus(device, { locked, on: !locked }, `${locked ? 'Locked' : 'Unlocked'} ${device.name}`);
+            } else {
+                const on = !Boolean(device.status.on);
+                await postDeviceStatus(device, { on }, `${on ? 'Turned ON' : 'Turned OFF'} ${device.name}`);
+            }
+
+            await updateDevices();
+        }
+
+        async function fanAdjust(id, delta) {
+            const device = getDeviceById(id);
+            if (!device || device.type !== 'fan') return;
+            let speed = Number(device.status.speed || 0) + delta;
+            speed = Math.max(0, Math.min(100, speed));
+            await postDeviceStatus(device, { speed, on: speed > 0 }, `Fan speed ${speed}% ${device.name}`);
+            await updateDevices();
+        }
+
+        async function setFanSpeed(id, speed) {
+            const device = getDeviceById(id);
+            if (!device || device.type !== 'fan') return;
+            speed = Math.max(0, Math.min(100, Number(speed || 0)));
+            await postDeviceStatus(device, { speed, on: speed > 0 }, `Fan speed ${speed}% ${device.name}`);
+            await updateDevices();
+        }
+
+        async function acTemp(id, delta) {
+            const device = getDeviceById(id);
+            if (!device || device.type !== 'ac') return;
+            let temp = Number(device.status.temp || 22) + delta;
+            temp = Math.max(16, Math.min(30, temp));
+            await postDeviceStatus(device, { temp, on: true }, `AC ${device.name} temp ${temp}C`);
+            await updateDevices();
+        }
+
+        async function acMode(id) {
+            const device = getDeviceById(id);
+            if (!device || device.type !== 'ac') return;
+            const modes = ['cool', 'dry', 'fan', 'heat'];
+            const current = String(device.status.mode || 'cool').toLowerCase();
+            const index = Math.max(0, modes.indexOf(current));
+            const next = modes[(index + 1) % modes.length];
+            await postDeviceStatus(device, { mode: next, on: true }, `AC ${device.name} mode ${next.toUpperCase()}`);
+            await updateDevices();
+        }
+
+        async function applyScene(scene) {
+            const lights = getDevicesByType('light');
+            const locks = getDevicesByType('lock');
+            const fans = getDevicesByType('fan');
+            const acs = getDevicesByType('ac');
+            const cctv = getDevicesByType('cctv');
+            const jobs = [];
+
+            if (scene === 'all_on_lights') {
+                lights.forEach(d => jobs.push(postDeviceStatus(d, { on: true }, `Scene lights ON ${d.name}`)));
+            }
+
+            if (scene === 'all_off') {
+                [...lights, ...fans, ...acs].forEach(d => {
+                    const patch = { on: false };
+                    if (d.type === 'fan') patch.speed = 0;
+                    jobs.push(postDeviceStatus(d, patch, `Scene all OFF ${d.name}`));
+                });
+                locks.forEach(d => jobs.push(postDeviceStatus(d, { locked: true, on: false }, `Scene lock ${d.name}`)));
+                cctv.forEach(d => jobs.push(postDeviceStatus(d, { on: false }, `Scene CCTV OFF ${d.name}`)));
+            }
+
+            if (scene === 'lock_all') {
+                locks.forEach(d => jobs.push(postDeviceStatus(d, { locked: true, on: false }, `Scene lock ${d.name}`)));
+            }
+
+            if (scene === 'unlock_all') {
+                locks.forEach(d => jobs.push(postDeviceStatus(d, { locked: false, on: true }, `Scene unlock ${d.name}`)));
+            }
+
+            await Promise.all(jobs);
+            await updateDevices();
+        }
+
+        async function sendIrViaBackend(command, target) {
+            const payload = {
+                command,
+                target_device_id: target ? target.id : null
+            };
+
+            const result = await apiFetch('/api/ir/command', {
+                method: 'POST',
+                body: JSON.stringify(payload)
+            });
+
+            if (Array.isArray(result.devices)) {
+                state.devices = result.devices
+                    .filter(d => ['light', 'fan', 'ac', 'lock', 'cctv'].includes(d.type))
+                    .sort(byTypeOrder);
+            } else {
+                await updateDevices();
+                return;
+            }
+
+            if (!state.devices.some(d => d.id === state.irTargetId)) {
+                const preferred = state.devices.find(d => d.type === 'ac') || state.devices[0] || null;
+                state.irTargetId = preferred ? preferred.id : null;
+            }
+
+            state.irLast = result.ir && result.ir.last_signal ? result.ir.last_signal : command.toUpperCase();
+            buildAlerts();
+            renderAll();
+        }
+
+        async function sendIrLocal(command, target) {
+            if (command === 'lock') {
+                await applyScene('lock_all');
+                state.irLast = 'LOCK ALL';
+                renderAll();
+                return;
+            }
+
+            if (command === 'unlock') {
+                await applyScene('unlock_all');
+                state.irLast = 'UNLOCK ALL';
+                renderAll();
+                return;
+            }
+
+            if (command === 'all_off') {
+                await applyScene('all_off');
+                state.irLast = 'ALL OFF';
+                renderAll();
+                return;
+            }
+
+            if (!target) return;
+
+            if (command === 'power') {
+                await toggleDevice(target.id);
+                state.irLast = `POWER -> ${target.name}`;
+                renderAll();
+                return;
+            }
+
+            if (command === 'mode') {
+                if (target.type === 'ac') {
+                    await acMode(target.id);
+                    state.irLast = `MODE -> ${target.name}`;
+                    renderAll();
+                }
+                return;
+            }
+
+            if (command === 'temp_up' || command === 'temp_down') {
+                if (target.type === 'ac') {
+                    await acTemp(target.id, command === 'temp_up' ? 1 : -1);
+                    state.irLast = `${command === 'temp_up' ? 'TEMP +' : 'TEMP -'} -> ${target.name}`;
+                    renderAll();
+                }
+                return;
+            }
+
+            if (command === 'fan_up' || command === 'fan_down') {
+                if (target.type === 'fan') {
+                    await fanAdjust(target.id, command === 'fan_up' ? 10 : -10);
+                    state.irLast = `${command === 'fan_up' ? 'FAN +' : 'FAN -'} -> ${target.name}`;
+                    renderAll();
+                }
+            }
+        }
+
+        async function sendIr(command) {
+            const target = getDeviceById(state.irTargetId);
+            const needsTarget = !['lock', 'unlock', 'all_off', 'siren_on', 'siren_off'].includes(command);
+            if (needsTarget && !target) return;
+
+            try {
+                await sendIrViaBackend(command, target);
+            } catch {
+                await sendIrLocal(command, target);
+            }
+        }
+
+        async function reloadNow() {
+            await updateDevices();
+        }
+
+        function startPolling() {
+            if (state.pollTimer) {
+                clearInterval(state.pollTimer);
+            }
+            state.pollTimer = setInterval(updateDevices, 2500);
+        }
+
+        window.addEventListener('beforeunload', () => {
+            if (state.pollTimer) {
+                clearInterval(state.pollTimer);
+            }
+        });
+
+        window.addEventListener('keydown', event => {
+            if (event.key === 'Escape' && state.sidebarOpen) {
+                closeSidebar();
+            }
+        });
+
+        syncDesktopLink();
+        updateDevices();
+        startPolling();
+    </script>
+</body>
+</html>

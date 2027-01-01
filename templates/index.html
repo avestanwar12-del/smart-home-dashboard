@@ -1,0 +1,2748 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🏠 Smart Home Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/hls.js@1"></script>
+    <style>
+.glass { 
+            background: rgba(255,255,255,0.1);
+            backdrop-filter: blur(20px); 
+            border: 1px solid rgba(255,255,255,0.2);
+            transition: all 0.3s ease; 
+        }
+        .dark .glass { 
+            background: rgba(0,0,0,0.3); 
+            border-color: rgba(255,255,255,0.1); 
+        }
+        .gradient-bg { 
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); 
+        }
+        .stat-card, .device-card { 
+            cursor: pointer; 
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); 
+        }
+        .stat-card:hover, .device-card:hover { 
+            transform: translateY(-8px) scale(1.02); 
+            box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1); 
+        }
+        .switch { 
+            inline-size: 3rem; 
+            block-size: 1.5rem; 
+            background: #64748b; 
+            border-radius: 9999px; 
+            position: relative;
+            transition: all 0.3s ease; 
+            cursor: pointer; 
+        }
+        .switch.checked { 
+            background: #10b981;
+        }
+        .switch-knob { 
+            position: absolute; 
+            inset-block-start: 0.125rem; 
+            inset-inline-start: 0.125rem; 
+            inline-size: 1.25rem;
+            block-size: 1.25rem; 
+            background: white; 
+            border-radius: 50%; 
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2); 
+            transition: transform 0.3s ease; 
+        }
+        .switch.checked .switch-knob { 
+            transform: translateX(1.5rem); 
+        }
+        .status-on { 
+            color: #10b981; 
+            font-weight: bold; 
+        }
+        .status-off { 
+            color: #ef4444; 
+            font-weight: bold; 
+        }
+        .chart-container { 
+            block-size: 350px; 
+        }
+        .history-item:hover { 
+            background: rgba(255,255,255,0.1); 
+        }
+        body.main-sidebar-open {
+            overflow: hidden;
+        }
+        .main-sidebar-toggle {
+            position: fixed;
+            top: 1rem;
+            left: 1rem;
+            z-index: 70;
+            border-radius: 0.85rem;
+            border: 1px solid rgba(255,255,255,0.35);
+            background: rgba(15, 23, 42, 0.65);
+            color: #fff;
+            font-weight: 700;
+            padding: 0.55rem 0.9rem;
+            backdrop-filter: blur(16px);
+            box-shadow: 0 10px 24px rgba(2, 6, 23, 0.35);
+            transition: all 0.2s ease;
+        }
+        .main-sidebar-toggle:hover {
+            transform: translateY(-1px);
+            background: rgba(15, 23, 42, 0.85);
+        }
+        .main-sidebar-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(2, 6, 23, 0.55);
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.2s ease;
+            z-index: 75;
+        }
+        .main-sidebar-overlay.open {
+            opacity: 1;
+            pointer-events: auto;
+        }
+        .main-sidebar {
+            position: fixed;
+            inset-block: 0;
+            inset-inline-start: 0;
+            inline-size: min(84vw, 320px);
+            transform: translateX(-104%);
+            transition: transform 0.25s ease;
+            z-index: 80;
+            padding: 1rem;
+            border-radius: 0 1.1rem 1.1rem 0;
+            overflow-y: auto;
+        }
+        .main-sidebar.open {
+            transform: translateX(0);
+        }
+        .main-sidebar-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.6rem;
+            margin-bottom: 0.85rem;
+            padding-bottom: 0.75rem;
+            border-bottom: 1px solid rgba(255,255,255,0.2);
+        }
+        .main-sidebar-title {
+            font-weight: 800;
+            font-size: 1rem;
+            letter-spacing: 0.03em;
+        }
+        .main-sidebar-close {
+            border: 1px solid rgba(255,255,255,0.3);
+            background: rgba(255,255,255,0.12);
+            color: #fff;
+            border-radius: 0.65rem;
+            padding: 0.35rem 0.7rem;
+            font-weight: 700;
+        }
+        .main-sidebar-menu {
+            display: grid;
+            gap: 0.55rem;
+        }
+        .main-sidebar-item {
+            border: 1px solid rgba(255,255,255,0.25);
+            background: rgba(255,255,255,0.12);
+            color: #fff;
+            border-radius: 0.85rem;
+            padding: 0.75rem 0.85rem;
+            font-size: 0.9rem;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            transition: all 0.2s ease;
+        }
+        .main-sidebar-item:hover {
+            background: rgba(255,255,255,0.2);
+        }
+        .main-sidebar-badge {
+            font-size: 0.68rem;
+            font-weight: 800;
+            border-radius: 999px;
+            border: 1px solid rgba(255,255,255,0.25);
+            background: rgba(2, 6, 23, 0.5);
+            padding: 0.2rem 0.45rem;
+            min-inline-size: 1.45rem;
+            text-align: center;
+        }
+        @media (max-width: 640px) {
+            .main-sidebar-toggle {
+                top: 0.65rem;
+                left: 0.65rem;
+            }
+        }
+    </style>
+</head>
+<body class="gradient-bg dark:bg-gray-900 min-h-screen p-4 md:p-8 text-white font-sans">
+    <button class="main-sidebar-toggle" type="button" onclick="toggleMainSidebar()" aria-label="Open sidebar">
+        ☰ Menu
+    </button>
+    <div id="main-sidebar-overlay" class="main-sidebar-overlay" onclick="closeMainSidebar()"></div>
+    <aside id="main-sidebar" class="main-sidebar glass" aria-label="Main sidebar navigation">
+        <div class="main-sidebar-head">
+            <div class="main-sidebar-title">Navigation</div>
+            <button class="main-sidebar-close" type="button" onclick="closeMainSidebar()" aria-label="Close sidebar">✕</button>
+        </div>
+        <div class="main-sidebar-menu">
+            <button class="main-sidebar-item" type="button" onclick="jumpToMainSection('home')">
+                <span>🏠 Home</span>
+                <span class="main-sidebar-badge">GO</span>
+            </button>
+            <button class="main-sidebar-item" type="button" onclick="jumpToMainSection('notification')">
+                <span>🔔 Notification</span>
+                <span id="sidebar-notification-count" class="main-sidebar-badge">0</span>
+            </button>
+            <button class="main-sidebar-item" type="button" onclick="jumpToMainSection('alert')">
+                <span>🚨 Alert</span>
+                <span id="sidebar-alert-count" class="main-sidebar-badge">0</span>
+            </button>
+            <button class="main-sidebar-item" type="button" onclick="jumpToMainSection('dashboard')">
+                <span>📊 Dashboard</span>
+                <span class="main-sidebar-badge">GO</span>
+            </button>
+            <button class="main-sidebar-item" type="button" onclick="jumpToMainSection('settings')">
+                <span>⚙️ Settings</span>
+                <span class="main-sidebar-badge">SET</span>
+            </button>
+            <button class="main-sidebar-item" type="button" onclick="sidebarLogout()">
+                <span>🚪 Logout</span>
+                <span class="main-sidebar-badge">OUT</span>
+            </button>
+        </div>
+    </aside>
+
+    <div class="max-w-7xl mx-auto">
+        <header id="home-section" class="text-center mb-12">
+            <h1 class="text-5xl md:text-6xl font-black mb-4 bg-gradient-to-r from-white to-gray-200 bg-clip-text text-transparent drop-shadow-2xl">
+                🏠 Smart Home Dashboard
+            </h1>
+            <p class="text-xl mb-6 font-semibold">
+                Complete Control • Lights • Fans • AC • CCTV • Locks
+            </p>
+            <button onclick="toggleTheme()" id="theme-btn" class="glass px-6 py-3 rounded-xl hover:scale-105">
+                🌙 Dark Mode
+            </button>
+        </header>
+
+        <!-- Group Controls -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-6 mb-12">
+            <div class="glass stat-card rounded-3xl p-8 text-center" onclick="toggleGroup('lights')">
+                <div class="text-4xl mb-4">💡</div>
+                <div class="text-3xl font-black mb-2" id="lights-count">0/7</div>
+                <div class="text-sm opacity-75 mb-4">Lights</div>
+                <div class="mx-auto w-20 mb-4">
+                    <div class="switch" id="lights-switch">
+                        <div class="switch-knob"></div>
+                    </div>
+                </div>
+                <div id="lights-status" class="text-xl font-bold status-off">OFF</div>
+            </div>
+            <div class="glass stat-card rounded-3xl p-8 text-center" onclick="toggleGroup('fans')">
+                <div class="text-4xl mb-4">🌀</div>
+                <div class="text-3xl font-black mb-2" id="fans-count">0/3</div>
+                <div class="text-sm opacity-75 mb-4">Fans</div>
+                <div class="mx-auto w-20 mb-4">
+                    <div class="switch" id="fans-switch">
+                        <div class="switch-knob"></div>
+                    </div>
+                </div>
+                <div id="fans-status" class="text-xl font-bold status-off">OFF</div>
+            </div>
+            <div class="glass stat-card rounded-3xl p-8 text-center" onclick="toggleGroup('ac')">
+                <div class="text-4xl mb-4">❄️</div>
+                <div class="text-3xl font-black mb-2" id="ac-count">0/2</div>
+                <div class="text-sm opacity-75 mb-4">ACs</div>
+                <div class="mx-auto w-20 mb-4">
+                    <div class="switch" id="ac-switch">
+                        <div class="switch-knob"></div>
+                    </div>
+                </div>
+                <div id="ac-status" class="text-xl font-bold status-off">OFF</div>
+            </div>
+            <div class="glass stat-card rounded-3xl p-8 text-center" onclick="toggleGroup('cctv')">
+                <div class="text-4xl mb-4">📹</div>
+                <div class="text-3xl font-black mb-2" id="cctv-count">2/2</div>
+                <div class="text-sm opacity-75 mb-4">CCTV</div>
+                <div class="mx-auto w-20 mb-4">
+                    <div class="switch checked" id="cctv-switch">
+                        <div class="switch-knob"></div>
+                    </div>
+                </div>
+                <div id="cctv-status" class="text-xl font-bold status-on">LIVE</div>
+            </div>
+            <div class="glass stat-card rounded-3xl p-8 text-center" onclick="toggleGroup('locks')">
+                <div class="text-4xl mb-4">🔒</div>
+                <div class="text-3xl font-black mb-2" id="locks-count">0/2</div>
+                <div class="text-sm opacity-75 mb-4">Locks</div>
+                <div class="mx-auto w-20 mb-4">
+                    <div class="switch" id="locks-switch">
+                        <div class="switch-knob"></div>
+                    </div>
+                </div>
+                <div id="locks-status" class="text-xl font-bold status-off">LOCKED</div>
+            </div>
+        </div>
+
+        <!-- Room Filters -->
+        <div class="glass p-6 rounded-3xl mb-8 flex flex-wrap gap-3 justify-center">
+            <button onclick="filterRoom('all')" class="px-6 py-3 bg-white/30 rounded-2xl font-medium ring-2 ring-white/50 active ring-offset-2 ring-offset-transparent">ALL</button>
+            <button onclick="filterRoom('Living Room')" class="px-6 py-3 bg-white/20 hover:bg-white/30 rounded-2xl font-medium">🏠 Living</button>
+            <button onclick="filterRoom('Hallway')" class="px-6 py-3 bg-white/20 hover:bg-white/30 rounded-2xl font-medium">🚶 Hallway</button>
+            <button onclick="filterRoom('Kitchen')" class="px-6 py-3 bg-white/20 hover:bg-white/30 rounded-2xl font-medium">🍳 Kitchen</button>
+            <button onclick="filterRoom('Bedroom')" class="px-6 py-3 bg-white/20 hover:bg-white/30 rounded-2xl font-medium">🛏️ Bedroom</button>
+            <button onclick="filterRoom('Exterior')" class="px-6 py-3 bg-white/20 hover:bg-white/30 rounded-2xl font-medium">🚪 Exterior</button>
+        </div>
+
+        <!-- Live Status -->
+        <div id="alert-section" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+            <div class="glass rounded-2xl p-5">
+                <div class="text-sm opacity-75 mb-1">💡 Lights</div>
+                <div id="lights-live-status" class="text-lg font-bold status-off">0 ON / 0 OFF</div>
+                <div id="lights-live-list" class="text-xs opacity-75 mt-2">No lights ON</div>
+            </div>
+            <div class="glass rounded-2xl p-5">
+                <div class="text-sm opacity-75 mb-1">🌀 Fans</div>
+                <div id="fans-live-status" class="text-lg font-bold status-off">0 ON / 0 OFF</div>
+                <div id="fans-live-list" class="text-xs opacity-75 mt-2">No fans ON</div>
+            </div>
+            <div class="glass rounded-2xl p-5">
+                <div class="text-sm opacity-75 mb-1">📹 CCTV</div>
+                <div id="cctv-live-status" class="text-lg font-bold status-off">0 LIVE / 0 OFF</div>
+                <div id="cctv-live-list" class="text-xs opacity-75 mt-2">No CCTV LIVE</div>
+            </div>
+            <div class="glass rounded-2xl p-5">
+                <div class="text-sm opacity-75 mb-1">🔒 Locks</div>
+                <div id="locks-live-status" class="text-lg font-bold status-on">0 LOCKED / 0 OPEN</div>
+                <div id="locks-live-list" class="text-xs opacity-75 mt-2">All locks secured</div>
+            </div>
+        </div>
+
+        <!-- Intrusion Alert + Siren -->
+        <div class="glass rounded-3xl p-6 md:p-8 mb-8 border border-red-300/30">
+            <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+                <h3 class="text-2xl font-bold">🚨 Intrusion Alert & Siren</h3>
+                <span id="siren-state-badge" class="text-xs font-bold px-3 py-1 rounded-full bg-emerald-500/80 text-white">SAFE</span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
+                <div class="rounded-xl bg-black/25 border border-white/20 px-3 py-2">
+                    <div class="text-xs opacity-70">Security Mode</div>
+                    <div id="security-arm-status" class="text-sm font-bold status-on">ARMED</div>
+                </div>
+                <div class="rounded-xl bg-black/25 border border-white/20 px-3 py-2">
+                    <div class="text-xs opacity-70">Siren</div>
+                    <div id="security-siren-status" class="text-sm font-bold status-off">IDLE</div>
+                </div>
+                <div class="rounded-xl bg-black/25 border border-white/20 px-3 py-2">
+                    <div class="text-xs opacity-70">Motion Camera</div>
+                    <div id="security-motion-cameras" class="text-sm font-bold">None</div>
+                </div>
+                <div class="rounded-xl bg-black/25 border border-white/20 px-3 py-2">
+                    <div class="text-xs opacity-70">Last Event</div>
+                    <div id="security-last-event" class="text-sm font-bold">No intrusion detected</div>
+                </div>
+            </div>
+            <div class="flex flex-wrap gap-2">
+                <button id="enable-siren-audio-btn" onclick="enableSirenAudio()" class="px-4 py-2 rounded-xl bg-indigo-500/80 hover:bg-indigo-500 text-white text-sm font-semibold transition-all">
+                    🔊 Enable Siren Sound
+                </button>
+                <button id="toggle-security-arm-btn" onclick="toggleSecurityArmed()" class="px-4 py-2 rounded-xl bg-amber-500/80 hover:bg-amber-500 text-white text-sm font-semibold transition-all">
+                    🛡 Disarm
+                </button>
+                <button onclick="simulateRobberEntry()" class="px-4 py-2 rounded-xl bg-rose-500/80 hover:bg-rose-500 text-white text-sm font-semibold transition-all">
+                    🕵 Simulate Robber
+                </button>
+                <button id="stop-siren-btn" onclick="stopSecuritySiren()" class="px-4 py-2 rounded-xl bg-red-600/85 hover:bg-red-600 text-white text-sm font-semibold transition-all">
+                    ⛔ Stop Siren
+                </button>
+            </div>
+            <div class="text-xs opacity-75 mt-3">
+                Motion from CCTV can trigger loud siren when security mode is ARMED. Tap "Enable Siren Sound" once if browser blocks audio.
+            </div>
+        </div>
+
+        <!-- IR Blaster + Mobile Control -->
+        <div class="grid grid-cols-1 xl:grid-cols-2 gap-6 mb-8">
+            <div class="glass rounded-3xl p-6 md:p-8">
+                <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+                    <h3 class="text-2xl font-bold">📡 IR Blaster</h3>
+                    <span id="ir-mode-badge" class="text-xs font-bold px-3 py-1 rounded-full bg-emerald-500/80 text-white">SOFTWARE BRIDGE</span>
+                </div>
+                <p class="text-sm opacity-80 mb-4">
+                    Browser-safe IR mode: remote buttons are mapped to your smart-home devices and scenes.
+                </p>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
+                    <div>
+                        <label for="ir-target-select" class="text-xs opacity-80 block mb-2">Target Device</label>
+                        <select id="ir-target-select" onchange="setIrTarget(this.value)" class="w-full rounded-xl bg-black/25 border border-white/20 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-white/40">
+                            <option value="">Loading...</option>
+                        </select>
+                    </div>
+                    <div>
+                        <div class="text-xs opacity-80 mb-2">Last Signal</div>
+                        <div id="ir-last-signal" class="rounded-xl bg-black/20 border border-white/15 px-3 py-2 text-sm">No IR signal yet</div>
+                    </div>
+                </div>
+                <div class="grid grid-cols-3 gap-2 sm:gap-3">
+                    <button onclick="sendIrCommand('power')" class="rounded-xl bg-white/20 hover:bg-white/30 px-3 py-3 text-sm font-semibold transition-all">⏻ Power</button>
+                    <button onclick="sendIrCommand('mode')" class="rounded-xl bg-white/20 hover:bg-white/30 px-3 py-3 text-sm font-semibold transition-all">🔁 Mode</button>
+                    <button onclick="sendIrCommand('all_off')" class="rounded-xl bg-rose-500/70 hover:bg-rose-500 px-3 py-3 text-sm font-semibold transition-all">🛑 All Off</button>
+                    <button onclick="sendIrCommand('temp_up')" class="rounded-xl bg-white/20 hover:bg-white/30 px-3 py-3 text-sm font-semibold transition-all">🌡️ Temp +</button>
+                    <button onclick="sendIrCommand('temp_down')" class="rounded-xl bg-white/20 hover:bg-white/30 px-3 py-3 text-sm font-semibold transition-all">🌡️ Temp -</button>
+                    <button onclick="sendIrCommand('fan_up')" class="rounded-xl bg-white/20 hover:bg-white/30 px-3 py-3 text-sm font-semibold transition-all">🌀 Fan +</button>
+                    <button onclick="sendIrCommand('fan_down')" class="rounded-xl bg-white/20 hover:bg-white/30 px-3 py-3 text-sm font-semibold transition-all">🌀 Fan -</button>
+                    <button onclick="sendIrCommand('cctv_on')" class="rounded-xl bg-cyan-500/70 hover:bg-cyan-500 px-3 py-3 text-sm font-semibold transition-all">📹 CCTV ON</button>
+                    <button onclick="sendIrCommand('cctv_off')" class="rounded-xl bg-slate-500/80 hover:bg-slate-500 px-3 py-3 text-sm font-semibold transition-all">📹 CCTV OFF</button>
+                    <button onclick="sendIrCommand('siren_on')" class="rounded-xl bg-red-600/85 hover:bg-red-600 px-3 py-3 text-sm font-semibold transition-all">🚨 Siren ON</button>
+                    <button onclick="sendIrCommand('siren_off')" class="rounded-xl bg-zinc-600/85 hover:bg-zinc-600 px-3 py-3 text-sm font-semibold transition-all">🔕 Siren OFF</button>
+                    <button onclick="sendIrCommand('lock')" class="rounded-xl bg-amber-500/70 hover:bg-amber-500 px-3 py-3 text-sm font-semibold transition-all">🔒 Lock All</button>
+                    <button onclick="sendIrCommand('unlock')" class="rounded-xl bg-emerald-500/70 hover:bg-emerald-500 px-3 py-3 text-sm font-semibold transition-all">🔓 Unlock All</button>
+                </div>
+                <div class="mt-4">
+                    <div class="text-xs opacity-75 mb-2">Recent IR Commands</div>
+                    <div id="ir-history" class="text-xs opacity-85 min-h-8">No command yet.</div>
+                </div>
+            </div>
+
+            <div id="settings-section" class="glass rounded-3xl p-6 md:p-8">
+                <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+                    <h3 class="text-2xl font-bold">⚙️ Settings</h3>
+                    <span class="text-xs font-bold px-3 py-1 rounded-full bg-indigo-500/80 text-white">
+                        {{ current_user.email if current_user.is_authenticated else 'Guest' }}
+                    </span>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-5">
+                    <button type="button" onclick="toggleTheme()" class="rounded-xl bg-white/20 hover:bg-white/30 px-4 py-3 text-sm font-semibold transition-all text-left">
+                        🎨 Toggle Theme
+                    </button>
+                    <button type="button" onclick="sidebarLogout()" class="rounded-xl bg-rose-500/75 hover:bg-rose-500 px-4 py-3 text-sm font-semibold transition-all text-left">
+                        🚪 Logout
+                    </button>
+                </div>
+                <div class="border-t border-white/20 pt-5">
+                    <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+                        <h4 class="text-lg font-bold">📱 Mobile Control</h4>
+                        <span id="mobile-control-status" class="text-xs font-bold px-3 py-1 rounded-full bg-slate-500/80 text-white">CHECKING...</span>
+                    </div>
+                    <p class="text-sm opacity-85 mb-4">
+                        Control the full dashboard from your phone on the same Wi-Fi.
+                    </p>
+                    <div class="glass rounded-2xl p-4 mb-4">
+                        <div class="text-xs opacity-80 mb-2">Open this URL on mobile</div>
+                        <div class="flex flex-col sm:flex-row gap-2">
+                            <input id="mobile-link-url" type="text" readonly class="flex-1 rounded-xl bg-black/25 border border-white/20 px-3 py-2 text-sm">
+                            <button type="button" onclick="copyMobileLink()" class="rounded-xl bg-white/20 hover:bg-white/30 px-4 py-2 text-sm font-semibold transition-all">Copy Link</button>
+                        </div>
+                    </div>
+                    <div id="mobile-hint" class="text-xs opacity-85 leading-6"></div>
+                    <div class="mt-4 text-xs opacity-70">
+                        For real legacy IR-only appliances, hardware IR emitter is required. Wi-Fi/cloud devices work without extra hardware.
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Device Grid -->
+        <div id="dashboard-section">
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8" id="device-grid">
+                <!-- Dynamic devices populated by JS -->
+            </div>
+        </div>
+
+        <!-- CCTV Monitor -->
+        <div class="glass rounded-3xl p-8 mb-8">
+            <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+                <h3 class="text-2xl font-bold">🎥 CCTV Live & Recorded Footage</h3>
+                <div id="cctv-live-state" class="text-sm font-bold status-off">OFF</div>
+            </div>
+            <div id="cctv-camera-tabs" class="flex flex-wrap gap-2 mb-6"></div>
+            <div class="glass rounded-2xl p-4 mb-6">
+                <div class="flex flex-wrap items-center gap-3 justify-between">
+                    <div>
+                        <div class="text-sm font-semibold">CCTV Feed Mode</div>
+                        <div class="text-xs opacity-75 mt-1">Use Auto to fall back to DEMO feed when webcam API is blocked/unavailable.</div>
+                    </div>
+                    <select id="cctv-feed-mode" onchange="setCctvFeedMode(this.value)" class="rounded-xl bg-black/25 border border-white/20 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-white/40">
+                        <option value="auto">Auto (Webcam -> Demo)</option>
+                        <option value="webcam">Webcam Only</option>
+                        <option value="demo">Demo Only</option>
+                    </select>
+                </div>
+            </div>
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div class="glass rounded-2xl p-4">
+                    <div class="aspect-video bg-black rounded-xl overflow-hidden flex items-center justify-center relative">
+                        <video id="cctv-live-video" class="w-full h-full object-cover hidden" autoplay muted playsinline crossorigin="anonymous"></video>
+                        <img id="cctv-live-image" class="w-full h-full object-cover hidden" alt="CCTV Live Stream">
+                        <div id="cctv-live-placeholder" class="text-sm opacity-75 text-center px-4">
+                            Turn ON a CCTV camera to view live footage.
+                        </div>
+                        <div id="cctv-live-badge" class="hidden absolute top-3 left-3 text-xs font-bold px-2 py-1 rounded-full bg-red-600 text-white">
+                            LIVE
+                        </div>
+                    </div>
+                    <div class="flex flex-wrap gap-2 mt-4">
+                        <button id="cctv-record-btn" onclick="recordCctvClip()" class="px-4 py-2 rounded-xl bg-emerald-500/80 hover:bg-emerald-500 text-white text-sm font-semibold transition-all">
+                            ⏺ Record 8s Clip
+                        </button>
+                        <button id="cctv-stop-record-btn" onclick="stopCctvRecording()" class="px-4 py-2 rounded-xl bg-amber-500/80 hover:bg-amber-500 text-white text-sm font-semibold transition-all">
+                            ⏹ Stop Recording
+                        </button>
+                        <button id="cctv-clear-btn" onclick="clearCctvRecordings()" class="px-4 py-2 rounded-xl bg-rose-500/80 hover:bg-rose-500 text-white text-sm font-semibold transition-all">
+                            🗑 Clear
+                        </button>
+                    </div>
+                    <div id="cctv-recording-status" class="text-xs opacity-75 mt-2">Recording: Idle</div>
+                </div>
+                <div class="glass rounded-2xl p-4">
+                    <h4 class="text-lg font-bold mb-3">Recorded Footage</h4>
+                    <div id="cctv-recordings" class="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-80 overflow-y-auto pr-1">
+                        <div class="text-sm opacity-60">No recordings yet.</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Charts & History -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+            <div class="glass rounded-3xl p-8">
+                <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
+                    <h3 class="text-2xl font-bold">📊 Temperature & Energy Live</h3>
+                    <div class="text-sm opacity-90">
+                        Total Energy:
+                        <span id="energy-total" class="font-bold text-emerald-300">0.0 kWh</span>
+                    </div>
+                </div>
+                <div id="temp-chart" class="chart-container"></div>
+            </div>
+            <div id="notification-section" class="glass rounded-3xl p-8">
+                <h3 class="text-2xl font-bold mb-6">📜 Recent Activity</h3>
+                <div class="max-h-96 overflow-y-auto space-y-3" id="activity-log">
+                    <div class="text-sm opacity-50 text-center py-8">Simulation starting...</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE_STORAGE_KEY = 'smartHomeApiBaseUrl';
+
+        function normalizeApiBaseUrl(value) {
+            const raw = String(value || '').trim();
+            if (!raw) return '';
+            return raw.replace(/\/+$/, '');
+        }
+
+        function resolveApiBaseUrl() {
+            const searchParams = new URLSearchParams(window.location.search);
+            const queryBase = normalizeApiBaseUrl(searchParams.get('api_base'));
+            if (queryBase) {
+                try {
+                    localStorage.setItem(API_BASE_STORAGE_KEY, queryBase);
+                } catch {}
+                return queryBase;
+            }
+
+            try {
+                return normalizeApiBaseUrl(localStorage.getItem(API_BASE_STORAGE_KEY));
+            } catch {
+                return '';
+            }
+        }
+
+        const API_BASE_URL = resolveApiBaseUrl();
+
+        function buildApiUrl(path) {
+            if (typeof path !== 'string' || !path) return path;
+            if (/^https?:\/\//i.test(path)) return path;
+            const normalizedPath = path.startsWith('/') ? path : `/${path}`;
+            return API_BASE_URL ? `${API_BASE_URL}${normalizedPath}` : normalizedPath;
+        }
+
+        function buildShareableUrl() {
+            const url = new URL(window.location.href);
+            if (API_BASE_URL) {
+                url.searchParams.set('api_base', API_BASE_URL);
+            }
+            return url.toString();
+        }
+
+        // App state
+        const app = {
+            devices: [],
+            tempData: [],
+            activity: [],
+            currentRoom: 'all',
+            darkMode: false,
+            simulation: null,
+            irBlaster: {
+                targetDeviceId: null,
+                lastSignal: 'No IR signal yet',
+                history: []
+            },
+            backend: {
+                enabled: false,
+                pollTimer: null,
+                syncError: ''
+            },
+            security: {
+                armed: true,
+                sirenActive: false,
+                motionCamera: 'None',
+                lastEvent: 'No intrusion detected',
+                lastTriggerAt: 0,
+                triggerCooldownMs: 12000,
+                audioEnabled: false,
+                audioContext: null,
+                oscillator: null,
+                gainNode: null,
+                sweepTimer: null,
+                sweepHigh: false
+            },
+            cctvMonitor: {
+                selectedCameraId: null,
+                streamUrlByCamera: {},
+                activeStreamUrl: '',
+                streamMode: 'none',
+                streamState: 'idle',
+                streamError: '',
+                recordings: [],
+                isRecording: false,
+                recorder: null,
+                recordingStream: null,
+                recordStopTimer: null,
+                hls: null,
+                inputAutoSaveTimer: null,
+                webcamStream: null,
+                demoCanvas: null,
+                demoCtx: null,
+                demoStream: null,
+                demoRafId: null,
+                demoStartAt: 0,
+                feedPreference: 'auto'
+            }
+        };
+
+        // Device templates
+        const deviceTemplates = {
+            light: { icon: '💡', typeLabel: 'Lights', status: {on: false, brightness: 100, energy: 0} },
+            fan: { icon: '🌀', typeLabel: 'Fans', status: {on: false, speed: 0, energy: 0} },
+            ac: { icon: '❄️', typeLabel: 'ACs', status: {on: false, temp: 22, mode: 'cool', energy: 0} },
+            cctv: { icon: '📹', typeLabel: 'CCTV', status: {on: true, motion: false, recordings: 0, energy: 0} },
+            lock: { icon: '🔒', typeLabel: 'Locks', status: {locked: true, energy: 0} }
+        };
+
+        function createDefaultDeviceLayout() {
+            return [
+                // Lights (7)
+                {id:1, name: 'Living Room Light', type: 'light', room: 'Living Room'},
+                {id:3, name: 'Kitchen Overhead', type: 'light', room: 'Kitchen'},
+                {id:4, name: 'Kitchen Cabinet', type: 'light', room: 'Kitchen'},
+                {id:5, name: 'Bedroom Ceiling', type: 'light', room: 'Bedroom'},
+                {id:6, name: 'Bedroom Bedside', type: 'light', room: 'Bedroom'},
+                {id:7, name: 'Hallway Light', type: 'light', room: 'Hallway'},
+                {id:8, name: 'Dining', type: 'light', room: 'Kitchen'},
+                // Fans (3)
+                {id:9, name: 'Living Room Fan', type: 'fan', room: 'Living Room'},
+                {id:10, name: 'Bedroom Fan', type: 'fan', room: 'Bedroom'},
+                {id:11, name: 'Kitchen Fan', type: 'fan', room: 'Kitchen'},
+                // ACs (2)
+                {id:14, name: 'Living Room AC', type: 'ac', room: 'Living Room'},
+                {id:15, name: 'Bedroom AC', type: 'ac', room: 'Bedroom'},
+                // CCTV (2)
+                {id:16, name: 'Front Door CCTV', type: 'cctv', room: 'Exterior'},
+                {id:17, name: 'Garage CCTV', type: 'cctv', room: 'Exterior'},
+                // Locks (2)
+                {id:12, name: 'Front Door', type: 'lock', room: 'Exterior'},
+                {id:13, name: 'Garage Door', type: 'lock', room: 'Exterior'}
+            ].map(d => ({
+                ...d,
+                ...deviceTemplates[d.type],
+                status: {
+                    ...deviceTemplates[d.type].status,
+                    on: d.type === 'cctv' ? true : false
+                }
+            }));
+        }
+
+        function inferRoomFromDevice(name, type = '') {
+            const normalized = String(name || '').toLowerCase();
+            if (normalized.includes('living')) return 'Living Room';
+            if (normalized.includes('kitchen') || normalized.includes('dining')) return 'Kitchen';
+            if (normalized.includes('bedroom')) return 'Bedroom';
+            if (normalized.includes('hallway')) return 'Hallway';
+            if (normalized.includes('garage') || normalized.includes('door') || normalized.includes('front') || normalized.includes('exterior')) return 'Exterior';
+            if (type === 'lock' || type === 'cctv') return 'Exterior';
+            return 'Living Room';
+        }
+
+        function normalizeDeviceStatus(type, status = {}, fallbackStatus = {}) {
+            const normalized = {
+                ...deviceTemplates[type].status,
+                ...fallbackStatus,
+                ...(status && typeof status === 'object' ? status : {})
+            };
+
+            normalized.on = Boolean(normalized.on);
+
+            if (type === 'lock') {
+                const lockedValue = typeof normalized.locked === 'boolean' ? normalized.locked : !normalized.on;
+                normalized.locked = lockedValue;
+                normalized.on = !lockedValue;
+            }
+
+            if (type === 'fan') {
+                normalized.speed = Number.isFinite(Number(normalized.speed)) ? Number(normalized.speed) : 0;
+                normalized.speed = Math.max(0, Math.min(100, normalized.speed));
+                normalized.on = normalized.speed > 0 ? true : normalized.on;
+            }
+
+            if (type === 'ac') {
+                normalized.temp = Number.isFinite(Number(normalized.temp)) ? Number(normalized.temp) : 22;
+                normalized.temp = Math.max(16, Math.min(30, normalized.temp));
+                normalized.mode = String(normalized.mode || 'cool').toLowerCase();
+            }
+
+            normalized.energy = Number.isFinite(Number(normalized.energy)) ? Number(normalized.energy) : 0;
+            return normalized;
+        }
+
+        function buildDashboardDevice(rawDevice, fallbackDevice = null) {
+            if (!rawDevice || !deviceTemplates[rawDevice.type]) return null;
+
+            const fallbackStatus = fallbackDevice ? fallbackDevice.status : {};
+            return {
+                id: rawDevice.id,
+                name: rawDevice.name,
+                type: rawDevice.type,
+                room: inferRoomFromDevice(rawDevice.name, rawDevice.type),
+                ...deviceTemplates[rawDevice.type],
+                status: normalizeDeviceStatus(rawDevice.type, rawDevice.status, fallbackStatus)
+            };
+        }
+
+        async function fetchBackendDevicesSnapshot() {
+            try {
+                const response = await fetch(buildApiUrl('/api/devices'), { cache: 'no-store' });
+                if (!response.ok) return null;
+                const payload = await response.json();
+                return Array.isArray(payload) ? payload : null;
+            } catch {
+                return null;
+            }
+        }
+
+        function applyBackendDevices(snapshot) {
+            if (!Array.isArray(snapshot) || !snapshot.length) return false;
+
+            const fallbackById = new Map(app.devices.map(device => [device.id, device]));
+            const mappedDevices = snapshot
+                .map(device => buildDashboardDevice(device, fallbackById.get(device.id)))
+                .filter(Boolean);
+
+            if (!mappedDevices.length) return false;
+
+            app.devices = mappedDevices;
+
+            if (!app.devices.some(device => device.id === app.cctvMonitor.selectedCameraId)) {
+                const firstCctv = app.devices.find(device => device.type === 'cctv');
+                app.cctvMonitor.selectedCameraId = firstCctv ? firstCctv.id : null;
+            }
+
+            updateCctvRecordingCounts();
+            updateIrTargetOptions();
+            return true;
+        }
+
+        async function refreshDevicesFromBackend(skipChart = true) {
+            const snapshot = await fetchBackendDevicesSnapshot();
+            if (!snapshot) return false;
+
+            const applied = applyBackendDevices(snapshot);
+            if (!applied) return false;
+
+            app.backend.syncError = '';
+            updateUI({ skipChart });
+            return true;
+        }
+
+        function startBackendPolling() {
+            if (app.backend.pollTimer) {
+                clearInterval(app.backend.pollTimer);
+            }
+
+            app.backend.pollTimer = setInterval(() => {
+                if (!app.backend.enabled) return;
+                refreshDevicesFromBackend(true).catch(() => {});
+            }, 2500);
+        }
+
+        function stopBackendPolling() {
+            if (app.backend.pollTimer) {
+                clearInterval(app.backend.pollTimer);
+                app.backend.pollTimer = null;
+            }
+        }
+
+        async function enableSharedBackendControl() {
+            if (window.location.protocol === 'file:' && !API_BASE_URL) {
+                app.backend.enabled = false;
+                return false;
+            }
+
+            const loaded = await refreshDevicesFromBackend(true);
+            app.backend.enabled = loaded;
+
+            if (loaded) {
+                startBackendPolling();
+                logActivity('Shared control mode enabled (laptop + mobile sync)');
+            }
+
+            return loaded;
+        }
+
+        function syncDeviceListToBackend(devices, action = '') {
+            if (!app.backend.enabled || !Array.isArray(devices) || !devices.length) return;
+
+            const uniqueDevices = Array.from(new Map(
+                devices.filter(Boolean).map(device => [device.id, device])
+            ).values());
+
+            uniqueDevices.forEach(device => {
+                fetch(buildApiUrl(`/api/device/${device.id}/status`), {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        status: device.status,
+                        action
+                    })
+                }).catch(() => {
+                    app.backend.syncError = 'Unable to sync some controls to backend.';
+                });
+            });
+        }
+
+        // Initialize app
+        async function initApp() {
+            // Load dark mode
+            app.darkMode = localStorage.getItem('darkMode') === 'true';
+            document.documentElement.classList.toggle('dark', app.darkMode);
+            document.getElementById('theme-btn').textContent = app.darkMode ? '☀️ Light Mode' : '🌙 Dark Mode';
+            
+            // Initialize devices
+            app.devices = createDefaultDeviceLayout();
+
+            const firstCctv = app.devices.find(d => d.type === 'cctv');
+            if (firstCctv) {
+                app.cctvMonitor.selectedCameraId = firstCctv.id;
+            }
+            loadCctvStreamUrls();
+            setupCctvVideoEvents();
+            setupCctvInputBindings();
+            updateCctvRecordingCounts();
+            initIrBlaster();
+            await enableSharedBackendControl();
+            updateMobileControlPanel();
+            
+            updateUI();
+            startSimulation();
+        }
+
+        // IR blaster helpers
+        function getIrControllableDevices() {
+            return app.devices.filter(device => ['light', 'fan', 'ac', 'lock', 'cctv'].includes(device.type));
+        }
+
+        function initIrBlaster() {
+            const controllable = getIrControllableDevices();
+            if (!controllable.length) return;
+
+            if (!controllable.some(device => device.id === app.irBlaster.targetDeviceId)) {
+                const preferred = controllable.find(device => device.type === 'ac') || controllable[0];
+                app.irBlaster.targetDeviceId = preferred.id;
+            }
+
+            updateIrTargetOptions();
+            updateIrBlasterPanel();
+        }
+
+        function updateIrTargetOptions() {
+            const targetSelect = document.getElementById('ir-target-select');
+            if (!targetSelect) return;
+
+            const controllable = getIrControllableDevices();
+            targetSelect.innerHTML = controllable.map(device => {
+                const icon = deviceTemplates[device.type] ? deviceTemplates[device.type].icon : '🔧';
+                return `<option value="${device.id}">${icon} ${device.name}</option>`;
+            }).join('') || '<option value="">No controllable devices</option>';
+
+            if (app.irBlaster.targetDeviceId) {
+                targetSelect.value = String(app.irBlaster.targetDeviceId);
+            }
+        }
+
+        function setIrTarget(value) {
+            app.irBlaster.targetDeviceId = Number(value);
+            updateIrBlasterPanel();
+        }
+
+        function getIrTargetDevice() {
+            return app.devices.find(device => device.id === Number(app.irBlaster.targetDeviceId)) || null;
+        }
+
+        function addIrHistoryEntry(entry) {
+            app.irBlaster.lastSignal = entry;
+            app.irBlaster.history.unshift(`${new Date().toLocaleTimeString()} • ${entry}`);
+            if (app.irBlaster.history.length > 6) {
+                app.irBlaster.history.pop();
+            }
+        }
+
+        function updateIrBlasterPanel() {
+            const modeBadgeEl = document.getElementById('ir-mode-badge');
+            const targetSelectEl = document.getElementById('ir-target-select');
+            const lastSignalEl = document.getElementById('ir-last-signal');
+            const historyEl = document.getElementById('ir-history');
+            if (!targetSelectEl || !lastSignalEl || !historyEl) return;
+
+            const controllable = getIrControllableDevices();
+            if (!controllable.length) {
+                targetSelectEl.innerHTML = '<option value="">No controllable devices</option>';
+                targetSelectEl.disabled = true;
+                lastSignalEl.textContent = 'No controllable devices available';
+                historyEl.textContent = 'No command yet.';
+                return;
+            }
+
+            if (!controllable.some(device => device.id === app.irBlaster.targetDeviceId)) {
+                app.irBlaster.targetDeviceId = controllable[0].id;
+                updateIrTargetOptions();
+            }
+
+            targetSelectEl.disabled = false;
+            targetSelectEl.value = String(app.irBlaster.targetDeviceId);
+            lastSignalEl.textContent = app.irBlaster.lastSignal;
+            historyEl.innerHTML = app.irBlaster.history.map(item => `<div>${item}</div>`).join('') || 'No command yet.';
+
+            if (modeBadgeEl) {
+                modeBadgeEl.textContent = app.backend.enabled ? 'LIVE SHARED' : 'SOFTWARE BRIDGE';
+            }
+        }
+
+        function applyIrGlobalLock(locked) {
+            const locks = app.devices.filter(device => device.type === 'lock');
+            locks.forEach(lock => {
+                lock.status.locked = locked;
+                lock.status.on = !locked;
+            });
+        }
+
+        function applyIrAllOffScene() {
+            app.devices.forEach(device => {
+                if (device.type === 'lock') {
+                    device.status.locked = true;
+                    device.status.on = false;
+                    return;
+                }
+
+                if (device.type === 'cctv') return;
+
+                device.status.on = false;
+                if (device.type === 'fan') {
+                    device.status.speed = 0;
+                }
+                device.status.energy *= 0.8;
+            });
+        }
+
+        async function sendIrCommandViaBackend(command, target) {
+            const payload = {
+                command,
+                target_device_id: target ? target.id : null
+            };
+
+            const response = await fetch(buildApiUrl('/api/ir/command'), {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+
+            const result = await response.json().catch(() => ({}));
+            if (!response.ok || result.ok === false) {
+                const message = result.error || `IR backend failed (${response.status})`;
+                throw new Error(message);
+            }
+
+            if (Array.isArray(result.devices)) {
+                applyBackendDevices(result.devices);
+            } else {
+                await refreshDevicesFromBackend(true);
+            }
+
+            const signal = result.ir && result.ir.last_signal ? result.ir.last_signal : `IR ${command.toUpperCase()}`;
+            addIrHistoryEntry(signal);
+
+            const hardware = result.ir ? result.ir.hardware : null;
+            if (hardware && hardware.mode === 'hardware' && hardware.ok === false) {
+                logActivity(`IR hardware emit failed: ${hardware.detail || 'unknown error'}`);
+            } else {
+                logActivity(`IR command sent: ${signal}`);
+            }
+        }
+
+        function sendIrCommandLocal(command, targetInput = null) {
+            const target = targetInput || getIrTargetDevice();
+
+            if (!target && !['lock', 'unlock', 'all_off', 'siren_on', 'siren_off'].includes(command)) {
+                logActivity('Select a target device first for IR command');
+                return;
+            }
+
+            if (command === 'power') {
+                toggleDevice(target.id);
+                addIrHistoryEntry(`POWER -> ${target.name}`);
+                updateIrBlasterPanel();
+                return;
+            }
+
+            if (command === 'mode') {
+                if (target.type !== 'ac') {
+                    logActivity('Select an AC target for MODE command');
+                    return;
+                }
+
+                const modes = ['cool', 'dry', 'fan', 'heat'];
+                const currentMode = modes.includes(target.status.mode) ? target.status.mode : 'cool';
+                const nextMode = modes[(modes.indexOf(currentMode) + 1) % modes.length];
+
+                target.status.mode = nextMode;
+                target.status.on = true;
+                target.status.energy += 0.03;
+
+                addIrHistoryEntry(`MODE -> ${target.name} (${nextMode.toUpperCase()})`);
+                logActivity(`IR mode changed: ${target.name} -> ${nextMode.toUpperCase()}`);
+                updateUI();
+                syncDeviceListToBackend([target], `IR mode changed on ${target.name}`);
+                return;
+            }
+
+            if (command === 'temp_up' || command === 'temp_down') {
+                if (target.type !== 'ac') {
+                    logActivity('Select an AC target for temperature command');
+                    return;
+                }
+
+                const delta = command === 'temp_up' ? 1 : -1;
+                target.status.temp = Math.max(16, Math.min(30, (target.status.temp || 22) + delta));
+                target.status.on = true;
+                target.status.energy += 0.03;
+
+                addIrHistoryEntry(`${command === 'temp_up' ? 'TEMP +' : 'TEMP -'} -> ${target.name} (${target.status.temp}°C)`);
+                logActivity(`IR ${command === 'temp_up' ? 'temperature up' : 'temperature down'}: ${target.name} ${target.status.temp}°C`);
+                updateUI();
+                syncDeviceListToBackend([target], `IR temperature changed on ${target.name}`);
+                return;
+            }
+
+            if (command === 'fan_up' || command === 'fan_down') {
+                if (target.type !== 'fan') {
+                    logActivity('Select a fan target for FAN +/- command');
+                    return;
+                }
+
+                const delta = command === 'fan_up' ? 10 : -10;
+                target.status.speed = Math.max(0, Math.min(100, (target.status.speed || 0) + delta));
+                target.status.on = target.status.speed > 0;
+                if (target.status.on) {
+                    target.status.energy += 0.02;
+                } else {
+                    target.status.energy *= 0.8;
+                }
+
+                addIrHistoryEntry(`${command === 'fan_up' ? 'FAN +' : 'FAN -'} -> ${target.name} (${target.status.speed}%)`);
+                logActivity(`IR fan speed: ${target.name} ${target.status.speed}%`);
+                updateUI();
+                syncDeviceListToBackend([target], `IR fan speed changed on ${target.name}`);
+                return;
+            }
+
+            if (command === 'cctv_on' || command === 'cctv_off') {
+                if (target.type !== 'cctv') {
+                    logActivity('Select a CCTV target for CCTV ON/OFF command');
+                    return;
+                }
+
+                if (command === 'cctv_on') {
+                    target.status.on = true;
+                    app.cctvMonitor.selectedCameraId = target.id;
+                    target.status.motion = false;
+                    target.status.energy += 0.02;
+
+                    addIrHistoryEntry(`CCTV ON -> ${target.name}`);
+                    logActivity(`IR CCTV ON: ${target.name}`);
+                    updateUI();
+                    syncDeviceListToBackend([target], `IR CCTV ON on ${target.name}`);
+                    return;
+                }
+
+                target.status.on = false;
+                target.status.motion = false;
+                target.status.energy *= 0.8;
+                addIrHistoryEntry(`CCTV OFF -> ${target.name}`);
+                logActivity(`IR CCTV OFF: ${target.name}`);
+                updateUI();
+                syncDeviceListToBackend([target], `IR CCTV OFF on ${target.name}`);
+                return;
+            }
+
+            if (command === 'siren_on') {
+                app.security.motionCamera = 'IR Blaster';
+                app.security.lastEvent = `Siren started from IR Blaster (${formatSecurityTime()})`;
+                app.security.lastTriggerAt = Date.now();
+                startSecuritySiren();
+                addIrHistoryEntry('SIREN ON -> Security');
+                logActivity('IR siren ON command applied');
+                updateUI({ skipChart: true });
+                return;
+            }
+
+            if (command === 'siren_off') {
+                stopSecuritySiren(false);
+                app.security.lastEvent = `Siren stopped from IR Blaster (${formatSecurityTime()})`;
+                addIrHistoryEntry('SIREN OFF -> Security');
+                logActivity('IR siren OFF command applied');
+                updateUI({ skipChart: true });
+                return;
+            }
+
+            if (command === 'lock') {
+                applyIrGlobalLock(true);
+                addIrHistoryEntry('LOCK ALL -> Doors');
+                logActivity('IR lock all command applied');
+                updateUI();
+                syncDeviceListToBackend(app.devices.filter(device => device.type === 'lock'), 'IR lock all command');
+                return;
+            }
+
+            if (command === 'unlock') {
+                applyIrGlobalLock(false);
+                addIrHistoryEntry('UNLOCK ALL -> Doors');
+                logActivity('IR unlock all command applied');
+                updateUI();
+                syncDeviceListToBackend(app.devices.filter(device => device.type === 'lock'), 'IR unlock all command');
+                return;
+            }
+
+            if (command === 'all_off') {
+                applyIrAllOffScene();
+                addIrHistoryEntry('ALL OFF -> Lights/Fans/AC');
+                logActivity('IR all-off scene applied');
+                updateUI();
+                syncDeviceListToBackend(app.devices.filter(device => device.type !== 'cctv'), 'IR all-off scene');
+            }
+        }
+
+        async function sendIrCommand(command) {
+            const target = getIrTargetDevice();
+            const needsTarget = !['lock', 'unlock', 'all_off', 'siren_on', 'siren_off'].includes(command);
+
+            if (needsTarget && !target) {
+                logActivity('Select a target device first for IR command');
+                return;
+            }
+
+            // Siren UI remains local (browser audio), but still emit backend IR command.
+            if (command === 'siren_on') {
+                app.security.motionCamera = 'IR Blaster';
+                app.security.lastEvent = `Siren started from IR Blaster (${formatSecurityTime()})`;
+                app.security.lastTriggerAt = Date.now();
+                startSecuritySiren();
+            } else if (command === 'siren_off') {
+                stopSecuritySiren(false);
+                app.security.lastEvent = `Siren stopped from IR Blaster (${formatSecurityTime()})`;
+            }
+
+            const useBackendIr = window.location.protocol !== 'file:' || Boolean(API_BASE_URL);
+            if (useBackendIr) {
+                try {
+                    await sendIrCommandViaBackend(command, target);
+                    if (command === 'cctv_on' && target && target.type === 'cctv') {
+                        app.cctvMonitor.selectedCameraId = target.id;
+                    }
+                    updateUI({ skipChart: true });
+                    return;
+                } catch (error) {
+                    logActivity(`IR backend unavailable, using local mode (${error.message})`);
+                }
+            }
+
+            sendIrCommandLocal(command, target);
+        }
+
+        async function copyMobileLink() {
+            const linkInput = document.getElementById('mobile-link-url');
+            const url = linkInput ? linkInput.value : buildShareableUrl();
+            if (!url) return;
+
+            try {
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    await navigator.clipboard.writeText(url);
+                } else if (linkInput && document.execCommand) {
+                    linkInput.focus();
+                    linkInput.select();
+                    document.execCommand('copy');
+                } else {
+                    throw new Error('Clipboard unavailable');
+                }
+                logActivity('Mobile control link copied');
+            } catch {
+                logActivity('Unable to copy link automatically. Copy it manually from the field.');
+            }
+        }
+
+        function updateMobileControlPanel() {
+            const statusEl = document.getElementById('mobile-control-status');
+            const linkInputEl = document.getElementById('mobile-link-url');
+            const hintEl = document.getElementById('mobile-hint');
+            if (!statusEl || !hintEl) return;
+
+            const fullUrl = buildShareableUrl();
+            const protocol = window.location.protocol;
+            const hostname = window.location.hostname;
+
+            if (linkInputEl) {
+                linkInputEl.value = fullUrl;
+            }
+
+            if (protocol === 'file:') {
+                statusEl.textContent = 'LOCAL FILE';
+                statusEl.className = 'text-xs font-bold px-3 py-1 rounded-full bg-amber-500/80 text-white';
+                hintEl.innerHTML = 'Serve this dashboard from Flask for phone access.<br>Run <code class="bg-black/25 px-1 rounded">flask run --host=0.0.0.0 --port=5001</code> then open <code class="bg-black/25 px-1 rounded">http://YOUR-PC-IP:5001</code> on your mobile.<br><span class="opacity-80">Tip: macOS often blocks port 5000 (AirPlay/Control Center).</span>';
+                return;
+            }
+
+            if (hostname === '127.0.0.1' || hostname === 'localhost') {
+                statusEl.textContent = 'LAN REQUIRED';
+                statusEl.className = 'text-xs font-bold px-3 py-1 rounded-full bg-amber-500/80 text-white';
+                hintEl.innerHTML = 'You are using localhost, which works only on this computer.<br>Run with <code class="bg-black/25 px-1 rounded">--host=0.0.0.0</code> and use your computer LAN IP from phone.';
+                return;
+            }
+
+            if (app.backend.enabled) {
+                statusEl.textContent = 'SHARED LIVE';
+                statusEl.className = 'text-xs font-bold px-3 py-1 rounded-full bg-emerald-500/80 text-white';
+                hintEl.innerHTML = 'Phone and computer must be on the same Wi-Fi.<br>Open the copied link on mobile. Controls are synced through Flask backend.';
+                return;
+            }
+
+            statusEl.textContent = 'MOBILE READY';
+            statusEl.className = 'text-xs font-bold px-3 py-1 rounded-full bg-sky-500/80 text-white';
+            hintEl.innerHTML = 'This page opens on mobile, but shared state sync is currently unavailable.<br>Start Flask backend and open dashboard from that URL.';
+        }
+
+        function toggleMainSidebar(forceOpen = null) {
+            const sidebar = document.getElementById('main-sidebar');
+            const overlay = document.getElementById('main-sidebar-overlay');
+            if (!sidebar || !overlay) return;
+
+            const shouldOpen = forceOpen == null ? !sidebar.classList.contains('open') : Boolean(forceOpen);
+            sidebar.classList.toggle('open', shouldOpen);
+            overlay.classList.toggle('open', shouldOpen);
+            document.body.classList.toggle('main-sidebar-open', shouldOpen);
+        }
+
+        function closeMainSidebar() {
+            toggleMainSidebar(false);
+        }
+
+        function jumpToMainSection(section) {
+            const sectionIds = {
+                home: 'home-section',
+                notification: 'notification-section',
+                alert: 'alert-section',
+                dashboard: 'dashboard-section',
+                settings: 'settings-section'
+            };
+
+            const targetId = sectionIds[section];
+            const targetEl = targetId ? document.getElementById(targetId) : null;
+            if (targetEl) {
+                targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+
+            closeMainSidebar();
+        }
+
+        function sidebarLogout() {
+            closeMainSidebar();
+            window.location.href = buildApiUrl('/logout');
+        }
+
+        function updateMainSidebarBadges() {
+            const notificationCountEl = document.getElementById('sidebar-notification-count');
+            const alertCountEl = document.getElementById('sidebar-alert-count');
+            if (!notificationCountEl && !alertCountEl) return;
+
+            const activityCount = app.activity.length;
+            const unlockedLocks = app.devices.filter(device => device.type === 'lock' && !device.status.locked).length;
+            const cctvOff = app.devices.filter(device => device.type === 'cctv' && !device.status.on).length;
+            const highTempAc = app.devices.filter(device => device.type === 'ac' && device.status.on && Number(device.status.temp || 22) >= 28).length;
+            const sirenAlert = app.security.sirenActive ? 1 : 0;
+            const alertCount = unlockedLocks + cctvOff + highTempAc + sirenAlert;
+
+            if (notificationCountEl) {
+                notificationCountEl.textContent = String(Math.min(99, activityCount));
+            }
+            if (alertCountEl) {
+                alertCountEl.textContent = String(Math.min(99, alertCount));
+            }
+        }
+
+        // Toggle theme
+        function toggleTheme() {
+            app.darkMode = !app.darkMode;
+            document.documentElement.classList.toggle('dark', app.darkMode);
+            localStorage.setItem('darkMode', app.darkMode);
+            document.getElementById('theme-btn').textContent = app.darkMode ? '☀️ Light Mode' : '🌙 Dark Mode';
+        }
+
+        // Toggle device group
+        function toggleGroup(type) {
+            const groupDevices = app.devices.filter(d => d.type === type);
+            const newState = !groupDevices.some(d => d.status.on);
+
+            if (type === 'cctv') {
+                if (newState) {
+                    groupDevices.forEach(camera => {
+                        camera.status.on = true;
+                        camera.status.motion = false;
+                        camera.status.energy += 0.02;
+                    });
+                    if (!groupDevices.some(d => d.id === app.cctvMonitor.selectedCameraId) && groupDevices[0]) {
+                        app.cctvMonitor.selectedCameraId = groupDevices[0].id;
+                    }
+                    updateUI();
+                    logActivity('All cctv turned ON');
+                    syncDeviceListToBackend(groupDevices, 'CCTV group ON');
+                    return;
+                } else {
+                    groupDevices.forEach(d => {
+                        d.status.on = false;
+                        d.status.motion = false;
+                    });
+                    updateUI();
+                    logActivity('All cctv turned OFF');
+                    syncDeviceListToBackend(groupDevices, 'CCTV group OFF');
+                    return;
+                }
+            }
+
+            groupDevices.forEach(d => {
+                if (d.type === 'lock') {
+                    d.status.locked = !newState;
+                    d.status.on = newState;
+                } else {
+                    d.status.on = newState;
+                }
+            });
+            updateUI();
+            logActivity(`All ${deviceTemplates[type].typeLabel.toLowerCase()} ${newState ? 'turned ON' : 'turned OFF'}`);
+            syncDeviceListToBackend(groupDevices, `Group ${type} ${newState ? 'ON' : 'OFF'}`);
+        }
+
+        // Toggle individual device
+        function toggleDevice(id) {
+            const device = app.devices.find(d => d.id === id);
+            if (!device) return;
+            let devicesToSync = [device];
+            
+            if (device.type === 'cctv') {
+                const willTurnOn = !device.status.on;
+                if (willTurnOn) {
+                    device.status.on = true;
+                    device.status.motion = false;
+                    app.cctvMonitor.selectedCameraId = device.id;
+                } else {
+                    device.status.on = false;
+                    device.status.motion = false;
+                }
+            } else if (device.type === 'lock') {
+                device.status.locked = !device.status.locked;
+                device.status.on = !device.status.locked;
+            } else {
+                device.status.on = !device.status.on;
+            }
+            
+            if (device.status.on) {
+                device.status.energy += 0.05;
+            } else {
+                device.status.energy *= 0.8;
+            }
+            
+            updateUI();
+            logActivity(`${device.name} ${device.status.on ? 'turned ON' : 'turned OFF'}`);
+            syncDeviceListToBackend(devicesToSync, `${device.name} ${device.status.on ? 'ON' : 'OFF'}`);
+        }
+
+        // Filter by room
+        function filterRoom(room) {
+            app.currentRoom = room;
+            // Update button states
+            document.querySelectorAll('[onclick^="filterRoom"]').forEach(btn => btn.classList.remove('bg-white/30', 'ring-2'));
+            event.target.classList.add('bg-white/30', 'ring-2');
+            updateDeviceGrid();
+        }
+
+        // Update entire UI
+        function updateUI(options = {}) {
+            const skipChart = Boolean(options.skipChart);
+            updateGroupStats();
+            updateLiveStatusPanel();
+            updateSecurityPanel();
+            updateIrBlasterPanel();
+            updateMobileControlPanel();
+            syncCctvFeed();
+            updateCctvPanel();
+            updateDeviceGrid();
+            updateEnergy();
+            if (!skipChart) {
+                updateCharts();
+            }
+            updateActivityLog();
+            updateMainSidebarBadges();
+        }
+
+        // Update group stats cards
+        function updateGroupStats() {
+            // Lights
+            const lights = app.devices.filter(d => d.type === 'light');
+            const lightsOn = lights.filter(d => d.status.on).length;
+            document.getElementById('lights-count').textContent = `${lightsOn}/${lights.length}`;
+            document.getElementById('lights-switch').classList.toggle('checked', lightsOn > 0);
+            document.getElementById('lights-status').textContent = lightsOn ? 'SOME ON' : 'OFF';
+            document.getElementById('lights-status').className = `text-xl font-bold ${lightsOn ? 'status-on' : 'status-off'}`;
+
+            // Fans
+            const fans = app.devices.filter(d => d.type === 'fan');
+            const fansOn = fans.filter(d => d.status.on).length;
+            document.getElementById('fans-count').textContent = `${fansOn}/${fans.length}`;
+            document.getElementById('fans-switch').classList.toggle('checked', fansOn > 0);
+            document.getElementById('fans-status').textContent = fansOn ? 'SOME ON' : 'OFF';
+            document.getElementById('fans-status').className = `text-xl font-bold ${fansOn ? 'status-on' : 'status-off'}`;
+
+            // ACs
+            const acs = app.devices.filter(d => d.type === 'ac');
+            const acsOn = acs.filter(d => d.status.on).length;
+            document.getElementById('ac-count').textContent = `${acsOn}/${acs.length}`;
+            document.getElementById('ac-switch').classList.toggle('checked', acsOn > 0);
+            document.getElementById('ac-status').textContent = acsOn ? 'SOME ON' : 'OFF';
+            document.getElementById('ac-status').className = `text-xl font-bold ${acsOn ? 'status-on' : 'status-off'}`;
+
+            // CCTV
+            const cctvs = app.devices.filter(d => d.type === 'cctv');
+            const cctvsOn = cctvs.filter(d => d.status.on).length;
+            document.getElementById('cctv-count').textContent = `${cctvsOn}/${cctvs.length}`;
+            document.getElementById('cctv-switch').classList.toggle('checked', cctvsOn > 0);
+            document.getElementById('cctv-status').textContent = cctvsOn ? 'LIVE' : 'OFF';
+            document.getElementById('cctv-status').className = `text-xl font-bold ${cctvsOn ? 'status-on' : 'status-off'}`;
+
+            // Locks
+            const locks = app.devices.filter(d => d.type === 'lock');
+            const locksUnlocked = locks.filter(d => !d.status.locked).length;
+            document.getElementById('locks-count').textContent = `${locksUnlocked}/${locks.length}`;
+            document.getElementById('locks-switch').classList.toggle('checked', locksUnlocked > 0);
+            document.getElementById('locks-status').textContent = locksUnlocked ? 'SOME OPEN' : 'LOCKED';
+            document.getElementById('locks-status').className = `text-xl font-bold ${locksUnlocked ? 'status-on' : 'status-off'}`;
+        }
+
+        // Update live status panel
+        function updateLiveStatusPanel() {
+            const lights = app.devices.filter(d => d.type === 'light');
+            const lightsOn = lights.filter(d => d.status.on);
+            const lightsOff = lights.length - lightsOn.length;
+            const lightsStatus = document.getElementById('lights-live-status');
+            const lightsList = document.getElementById('lights-live-list');
+            if (lightsStatus) {
+                lightsStatus.textContent = `${lightsOn.length} ON / ${lightsOff} OFF`;
+                lightsStatus.className = `text-lg font-bold ${lightsOn.length ? 'status-on' : 'status-off'}`;
+            }
+            if (lightsList) {
+                lightsList.textContent = lightsOn.length ? `ON: ${lightsOn.map(d => d.name).join(', ')}` : 'No lights ON';
+            }
+
+            const fans = app.devices.filter(d => d.type === 'fan');
+            const fansOn = fans.filter(d => d.status.on);
+            const fansOff = fans.length - fansOn.length;
+            const fansStatus = document.getElementById('fans-live-status');
+            const fansList = document.getElementById('fans-live-list');
+            if (fansStatus) {
+                fansStatus.textContent = `${fansOn.length} ON / ${fansOff} OFF`;
+                fansStatus.className = `text-lg font-bold ${fansOn.length ? 'status-on' : 'status-off'}`;
+            }
+            if (fansList) {
+                fansList.textContent = fansOn.length ? `ON: ${fansOn.map(d => d.name).join(', ')}` : 'No fans ON';
+            }
+
+            const cctvs = app.devices.filter(d => d.type === 'cctv');
+            const cctvLive = cctvs.filter(d => d.status.on);
+            const cctvOff = cctvs.length - cctvLive.length;
+            const cctvStatus = document.getElementById('cctv-live-status');
+            const cctvList = document.getElementById('cctv-live-list');
+            if (cctvStatus) {
+                cctvStatus.textContent = `${cctvLive.length} LIVE / ${cctvOff} OFF`;
+                cctvStatus.className = `text-lg font-bold ${cctvLive.length ? 'status-on' : 'status-off'}`;
+            }
+            if (cctvList) {
+                cctvList.textContent = cctvLive.length ? `LIVE: ${cctvLive.map(d => d.name).join(', ')}` : 'No CCTV LIVE';
+            }
+
+            const locks = app.devices.filter(d => d.type === 'lock');
+            const locksOpen = locks.filter(d => d.status.on);
+            const locksLocked = locks.length - locksOpen.length;
+            const locksStatus = document.getElementById('locks-live-status');
+            const locksList = document.getElementById('locks-live-list');
+            if (locksStatus) {
+                locksStatus.textContent = `${locksLocked} LOCKED / ${locksOpen.length} OPEN`;
+                locksStatus.className = `text-lg font-bold ${locksOpen.length ? 'status-off' : 'status-on'}`;
+            }
+            if (locksList) {
+                locksList.textContent = locksOpen.length ? `OPEN: ${locksOpen.map(d => d.name).join(', ')}` : 'All locks secured';
+            }
+        }
+
+        function formatSecurityTime(timestamp = Date.now()) {
+            return new Date(timestamp).toLocaleTimeString();
+        }
+
+        function updateSecurityPanel() {
+            const badge = document.getElementById('siren-state-badge');
+            const armStatus = document.getElementById('security-arm-status');
+            const sirenStatus = document.getElementById('security-siren-status');
+            const motionStatus = document.getElementById('security-motion-cameras');
+            const lastEvent = document.getElementById('security-last-event');
+            const enableBtn = document.getElementById('enable-siren-audio-btn');
+            const armBtn = document.getElementById('toggle-security-arm-btn');
+            const stopBtn = document.getElementById('stop-siren-btn');
+
+            if (armStatus) {
+                armStatus.textContent = app.security.armed ? 'ARMED' : 'DISARMED';
+                armStatus.className = `text-sm font-bold ${app.security.armed ? 'status-on' : 'status-off'}`;
+            }
+            if (sirenStatus) {
+                sirenStatus.textContent = app.security.sirenActive ? 'LOUD' : 'IDLE';
+                sirenStatus.className = `text-sm font-bold ${app.security.sirenActive ? 'status-on' : 'status-off'}`;
+            }
+            if (motionStatus) {
+                motionStatus.textContent = app.security.motionCamera || 'None';
+            }
+            if (lastEvent) {
+                lastEvent.textContent = app.security.lastEvent || 'No intrusion detected';
+            }
+            if (badge) {
+                if (app.security.sirenActive) {
+                    badge.textContent = 'ALERT';
+                    badge.className = 'text-xs font-bold px-3 py-1 rounded-full bg-red-600/90 text-white';
+                } else if (!app.security.armed) {
+                    badge.textContent = 'DISARMED';
+                    badge.className = 'text-xs font-bold px-3 py-1 rounded-full bg-amber-500/90 text-white';
+                } else {
+                    badge.textContent = 'SAFE';
+                    badge.className = 'text-xs font-bold px-3 py-1 rounded-full bg-emerald-500/80 text-white';
+                }
+            }
+            if (enableBtn) {
+                enableBtn.textContent = app.security.audioEnabled ? '✅ Siren Sound Enabled' : '🔊 Enable Siren Sound';
+                enableBtn.className = `px-4 py-2 rounded-xl text-white text-sm font-semibold transition-all ${app.security.audioEnabled ? 'bg-emerald-500/80 hover:bg-emerald-500' : 'bg-indigo-500/80 hover:bg-indigo-500'}`;
+            }
+            if (armBtn) {
+                armBtn.textContent = app.security.armed ? '🛡 Disarm' : '🛡 Arm System';
+                armBtn.className = `px-4 py-2 rounded-xl text-white text-sm font-semibold transition-all ${app.security.armed ? 'bg-amber-500/80 hover:bg-amber-500' : 'bg-emerald-500/80 hover:bg-emerald-500'}`;
+            }
+            if (stopBtn) {
+                stopBtn.disabled = !app.security.sirenActive;
+                stopBtn.classList.toggle('opacity-50', !app.security.sirenActive);
+                stopBtn.classList.toggle('cursor-not-allowed', !app.security.sirenActive);
+            }
+        }
+
+        function ensureSirenAudioGraph() {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (!AudioCtx) {
+                return false;
+            }
+
+            if (!app.security.audioContext || app.security.audioContext.state === 'closed') {
+                app.security.audioContext = new AudioCtx();
+            }
+
+            if (!app.security.oscillator || !app.security.gainNode) {
+                const ctx = app.security.audioContext;
+                const oscillator = ctx.createOscillator();
+                const gainNode = ctx.createGain();
+                oscillator.type = 'sawtooth';
+                oscillator.frequency.setValueAtTime(680, ctx.currentTime);
+                gainNode.gain.setValueAtTime(0.0001, ctx.currentTime);
+                oscillator.connect(gainNode);
+                gainNode.connect(ctx.destination);
+                oscillator.start();
+                app.security.oscillator = oscillator;
+                app.security.gainNode = gainNode;
+            }
+
+            return true;
+        }
+
+        function startSirenTone() {
+            const ctx = app.security.audioContext;
+            const oscillator = app.security.oscillator;
+            const gainNode = app.security.gainNode;
+            if (!ctx || !oscillator || !gainNode) return;
+
+            if (app.security.sweepTimer) {
+                clearInterval(app.security.sweepTimer);
+            }
+
+            app.security.sweepHigh = false;
+            const sweep = () => {
+                if (!app.security.sirenActive) return;
+                const now = ctx.currentTime;
+                const targetFrequency = app.security.sweepHigh ? 620 : 1100;
+                oscillator.frequency.cancelScheduledValues(now);
+                oscillator.frequency.setValueAtTime(oscillator.frequency.value || 680, now);
+                oscillator.frequency.linearRampToValueAtTime(targetFrequency, now + 0.22);
+                app.security.sweepHigh = !app.security.sweepHigh;
+            };
+
+            const now = ctx.currentTime;
+            gainNode.gain.cancelScheduledValues(now);
+            gainNode.gain.setValueAtTime(Math.max(0.0001, gainNode.gain.value), now);
+            gainNode.gain.linearRampToValueAtTime(0.38, now + 0.12);
+
+            sweep();
+            app.security.sweepTimer = setInterval(sweep, 230);
+        }
+
+        function stopSirenTone() {
+            if (app.security.sweepTimer) {
+                clearInterval(app.security.sweepTimer);
+                app.security.sweepTimer = null;
+            }
+
+            const ctx = app.security.audioContext;
+            const gainNode = app.security.gainNode;
+            if (!ctx || !gainNode) return;
+
+            const now = ctx.currentTime;
+            gainNode.gain.cancelScheduledValues(now);
+            gainNode.gain.setValueAtTime(Math.max(0.0001, gainNode.gain.value), now);
+            gainNode.gain.linearRampToValueAtTime(0.0001, now + 0.15);
+        }
+
+        async function enableSirenAudio(silent = false) {
+            const graphReady = ensureSirenAudioGraph();
+            if (!graphReady) {
+                app.security.audioEnabled = false;
+                if (!silent) {
+                    logActivity('Siren audio unsupported in this browser');
+                }
+                updateSecurityPanel();
+                return false;
+            }
+
+            try {
+                if (app.security.audioContext.state !== 'running') {
+                    await app.security.audioContext.resume();
+                }
+            } catch {}
+
+            app.security.audioEnabled = app.security.audioContext.state === 'running';
+            if (!silent) {
+                logActivity(app.security.audioEnabled ? 'Siren sound enabled' : 'Siren sound blocked. Tap again to allow audio.');
+            }
+            updateSecurityPanel();
+            return app.security.audioEnabled;
+        }
+
+        function startSecuritySiren() {
+            if (app.security.sirenActive) {
+                updateSecurityPanel();
+                return;
+            }
+
+            app.security.sirenActive = true;
+            updateSecurityPanel();
+
+            enableSirenAudio(true).then(enabled => {
+                if (enabled) {
+                    startSirenTone();
+                    return;
+                }
+                logActivity('Security alert triggered, but siren sound is blocked. Tap "Enable Siren Sound".');
+                updateSecurityPanel();
+            });
+        }
+
+        function stopSecuritySiren(logAction = true) {
+            const wasActive = app.security.sirenActive;
+            app.security.sirenActive = false;
+            stopSirenTone();
+
+            if (logAction && wasActive) {
+                app.security.lastEvent = `Siren stopped (${formatSecurityTime()})`;
+                logActivity('Security siren stopped');
+            }
+
+            updateSecurityPanel();
+        }
+
+        function cleanupSecurityAudio() {
+            stopSecuritySiren(false);
+
+            if (app.security.oscillator) {
+                try {
+                    app.security.oscillator.stop();
+                } catch {}
+                app.security.oscillator.disconnect();
+                app.security.oscillator = null;
+            }
+
+            if (app.security.gainNode) {
+                app.security.gainNode.disconnect();
+                app.security.gainNode = null;
+            }
+
+            if (app.security.audioContext && app.security.audioContext.state !== 'closed') {
+                app.security.audioContext.close().catch(() => {});
+            }
+            app.security.audioContext = null;
+            app.security.audioEnabled = false;
+        }
+
+        function toggleSecurityArmed() {
+            app.security.armed = !app.security.armed;
+
+            if (!app.security.armed && app.security.sirenActive) {
+                stopSecuritySiren(false);
+            }
+
+            app.security.lastEvent = app.security.armed
+                ? `System armed (${formatSecurityTime()})`
+                : `System disarmed (${formatSecurityTime()})`;
+            logActivity(`Security mode ${app.security.armed ? 'ARMED' : 'DISARMED'}`);
+            updateSecurityPanel();
+        }
+
+        function triggerSecurityAlert(source, reason = 'Intrusion detected') {
+            const cameraName = source || 'Unknown source';
+            app.security.motionCamera = cameraName;
+            app.security.lastEvent = `${reason} at ${cameraName} (${formatSecurityTime()})`;
+
+            if (!app.security.armed) {
+                updateSecurityPanel();
+                return;
+            }
+
+            const now = Date.now();
+            const coolingDown = app.security.sirenActive && (now - app.security.lastTriggerAt < app.security.triggerCooldownMs);
+            if (coolingDown) {
+                updateSecurityPanel();
+                return;
+            }
+
+            app.security.lastTriggerAt = now;
+            logActivity(`🚨 ${reason}: ${cameraName}`);
+            startSecuritySiren();
+            updateSecurityPanel();
+        }
+
+        function simulateRobberEntry() {
+            const camera = getOnCctvCamera() || getSelectedCctvCamera();
+            const source = camera ? camera.name : 'Perimeter Sensor';
+
+            if (camera) {
+                camera.status.motion = true;
+            }
+
+            triggerSecurityAlert(source, 'Robber simulation');
+            updateUI({ skipChart: true });
+        }
+
+        function simulateSecurityMonitoringTick() {
+            const cameras = getCctvDevices();
+            if (!cameras.length) return;
+
+            cameras.forEach(camera => {
+                camera.status.motion = false;
+            });
+
+            const activeCamera = getOnCctvCamera();
+            if (!activeCamera) {
+                if (!app.security.sirenActive) {
+                    app.security.motionCamera = 'None';
+                    updateSecurityPanel();
+                }
+                return;
+            }
+
+            if (Math.random() < 0.03) {
+                activeCamera.status.motion = true;
+                triggerSecurityAlert(activeCamera.name, 'CCTV motion detected');
+                return;
+            }
+
+            if (!app.security.sirenActive) {
+                app.security.motionCamera = 'None';
+                updateSecurityPanel();
+            }
+        }
+
+        // CCTV helpers
+        function getCctvDevices() {
+            return app.devices.filter(d => d.type === 'cctv');
+        }
+
+        function getSelectedCctvCamera() {
+            const cctvs = getCctvDevices();
+            if (!cctvs.length) return null;
+            return cctvs.find(d => d.id === app.cctvMonitor.selectedCameraId) || cctvs[0];
+        }
+
+        function getOnCctvCamera() {
+            return getCctvDevices().find(d => d.status.on) || null;
+        }
+
+        function setOnlyOneCctvOn(cameraId) {
+            // Backward-compatible helper name: now only turns the selected camera ON.
+            const camera = getCctvDevices().find(c => c.id === cameraId);
+            if (!camera) return;
+            camera.status.on = true;
+            camera.status.motion = false;
+            app.cctvMonitor.selectedCameraId = cameraId;
+        }
+
+        function findCctvByLabel(labelPart) {
+            const normalized = labelPart.toLowerCase();
+            return getCctvDevices().find(d => d.name.toLowerCase().includes(normalized)) || null;
+        }
+
+        function normalizeStreamUrl(streamUrl) {
+            return (streamUrl || '').trim();
+        }
+
+        function getInputMappedStreamUrl(camera) {
+            if (!camera) return '';
+            const label = camera.name.toLowerCase();
+            if (label.includes('front door')) {
+                const input = document.getElementById('front-door-stream-url');
+                return normalizeStreamUrl(input ? input.value : '');
+            }
+            if (label.includes('garage')) {
+                const input = document.getElementById('garage-stream-url');
+                return normalizeStreamUrl(input ? input.value : '');
+            }
+            return '';
+        }
+
+        function getCctvStreamUrl(camera) {
+            if (!camera) return '';
+            const fromMap = normalizeStreamUrl(app.cctvMonitor.streamUrlByCamera[String(camera.id)]);
+            if (fromMap) return fromMap;
+            const fromStatus = camera.status && camera.status.streamUrl ? camera.status.streamUrl : '';
+            return normalizeStreamUrl(fromStatus);
+        }
+
+        function setCctvFeedMode(mode, refresh = true) {
+            const allowed = ['auto', 'webcam', 'demo'];
+            const next = allowed.includes(mode) ? mode : 'auto';
+            app.cctvMonitor.feedPreference = next;
+            localStorage.setItem('cctvFeedPreference', next);
+
+            const select = document.getElementById('cctv-feed-mode');
+            if (select && select.value !== next) {
+                select.value = next;
+            }
+
+            if (refresh) {
+                syncCctvFeed(true);
+                updateCctvPanel();
+            }
+        }
+
+        function setCctvStreamUrl(cameraId, streamUrl) {
+            const normalized = normalizeStreamUrl(streamUrl);
+            app.cctvMonitor.streamUrlByCamera[String(cameraId)] = normalized;
+            const camera = app.devices.find(d => d.id === cameraId && d.type === 'cctv');
+            if (camera) {
+                camera.status.streamUrl = normalized;
+            }
+        }
+
+        function loadCctvStreamUrls() {
+            try {
+                const saved = JSON.parse(localStorage.getItem('cctvStreamUrls') || '{}');
+                app.cctvMonitor.streamUrlByCamera = (saved && typeof saved === 'object') ? saved : {};
+            } catch {
+                app.cctvMonitor.streamUrlByCamera = {};
+            }
+
+            getCctvDevices().forEach(camera => {
+                camera.status.streamUrl = getCctvStreamUrl(camera);
+            });
+
+            const savedMode = localStorage.getItem('cctvFeedPreference');
+            setCctvFeedMode(savedMode || 'auto', false);
+
+            populateCctvStreamInputs();
+        }
+
+        function persistCctvStreamUrls() {
+            localStorage.setItem('cctvStreamUrls', JSON.stringify(app.cctvMonitor.streamUrlByCamera));
+        }
+
+        function populateCctvStreamInputs() {
+            const frontInput = document.getElementById('front-door-stream-url');
+            const garageInput = document.getElementById('garage-stream-url');
+            const frontCamera = findCctvByLabel('front door');
+            const garageCamera = findCctvByLabel('garage');
+
+            if (frontInput) frontInput.value = frontCamera ? getCctvStreamUrl(frontCamera) : '';
+            if (garageInput) garageInput.value = garageCamera ? getCctvStreamUrl(garageCamera) : '';
+        }
+
+        function saveCctvStreamUrls(notify = true) {
+            const frontInput = document.getElementById('front-door-stream-url');
+            const garageInput = document.getElementById('garage-stream-url');
+            const frontCamera = findCctvByLabel('front door');
+            const garageCamera = findCctvByLabel('garage');
+
+            if (frontCamera && frontInput) {
+                setCctvStreamUrl(frontCamera.id, frontInput.value);
+            }
+            if (garageCamera && garageInput) {
+                setCctvStreamUrl(garageCamera.id, garageInput.value);
+            }
+
+            persistCctvStreamUrls();
+            if (notify) {
+                logActivity('CCTV stream URLs updated');
+            }
+            syncCctvFeed(true);
+            updateCctvPanel();
+        }
+
+        function setupCctvInputBindings() {
+            const frontInput = document.getElementById('front-door-stream-url');
+            const garageInput = document.getElementById('garage-stream-url');
+            const inputs = [frontInput, garageInput].filter(Boolean);
+
+            inputs.forEach(input => {
+                if (input.dataset.bound === '1') return;
+                input.dataset.bound = '1';
+
+                input.addEventListener('input', () => {
+                    if (app.cctvMonitor.inputAutoSaveTimer) {
+                        clearTimeout(app.cctvMonitor.inputAutoSaveTimer);
+                    }
+                    app.cctvMonitor.inputAutoSaveTimer = setTimeout(() => {
+                        saveCctvStreamUrls(false);
+                    }, 500);
+                });
+
+                input.addEventListener('blur', () => saveCctvStreamUrls(false));
+            });
+        }
+
+        function inferCctvStreamMode(streamUrl) {
+            const normalized = normalizeStreamUrl(streamUrl).toLowerCase();
+            if (!normalized) return 'none';
+            if (normalized.startsWith('rtsp://') || normalized.startsWith('rtsps://')) return 'rtsp';
+            if (normalized.includes('.m3u8')) return 'hls';
+            if (normalized.includes('mjpeg') || normalized.includes('mjpg') || normalized.includes('multipart')) return 'mjpeg';
+            return 'video';
+        }
+
+        function stopWebcamCctvFeed() {
+            if (app.cctvMonitor.webcamStream) {
+                app.cctvMonitor.webcamStream.getTracks().forEach(track => track.stop());
+                app.cctvMonitor.webcamStream = null;
+            }
+        }
+
+        function getWebcamFailureMessage(error) {
+            const name = error && error.name ? error.name : '';
+            if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
+                return 'Webcam permission denied. Allow camera access in browser/site settings.';
+            }
+            if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
+                return 'No camera device found. Connect/enable a webcam and try again.';
+            }
+            if (name === 'NotReadableError' || name === 'TrackStartError') {
+                return 'Camera is busy in another app/tab. Close other camera apps and retry.';
+            }
+            if (name === 'OverconstrainedError' || name === 'ConstraintNotSatisfiedError') {
+                return 'Requested camera settings are not supported. Trying a simpler camera mode may help.';
+            }
+            if (name === 'SecurityError') {
+                return 'Camera blocked by browser security policy. Use localhost or HTTPS and allow permissions.';
+            }
+            return 'Webcam failed to start. Allow camera permission and close other apps using the camera.';
+        }
+
+        async function startWebcamCctvFeed(selected) {
+            const liveVideo = document.getElementById('cctv-live-video');
+            if (!selected || !liveVideo) return;
+
+            stopCctvRecording(false);
+            stopDemoCctvFeed();
+
+            if (app.cctvMonitor.hls) {
+                app.cctvMonitor.hls.destroy();
+                app.cctvMonitor.hls = null;
+            }
+
+            const liveImage = document.getElementById('cctv-live-image');
+            if (liveImage) {
+                liveImage.removeAttribute('src');
+            }
+
+            stopWebcamCctvFeed();
+            app.cctvMonitor.streamMode = 'webcam';
+            app.cctvMonitor.streamState = 'connecting';
+            app.cctvMonitor.streamError = '';
+            app.cctvMonitor.activeStreamUrl = `webcam:${selected.id}`;
+            updateCctvPanel();
+
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                app.cctvMonitor.streamState = 'error';
+                app.cctvMonitor.streamError = 'Webcam API not available in this browser.';
+                updateCctvPanel();
+                return false;
+            }
+
+            try {
+                let stream;
+                try {
+                    stream = await navigator.mediaDevices.getUserMedia({
+                        video: { width: { ideal: 1280 }, height: { ideal: 720 } },
+                        audio: false
+                    });
+                } catch {
+                    stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+                }
+                app.cctvMonitor.webcamStream = stream;
+                liveVideo.srcObject = stream;
+                liveVideo.muted = true;
+                liveVideo.autoplay = true;
+                liveVideo.setAttribute('playsinline', '');
+                liveVideo.play().catch(() => {});
+                app.cctvMonitor.streamState = 'live';
+                app.cctvMonitor.streamError = '';
+            } catch (error) {
+                app.cctvMonitor.streamState = 'error';
+                app.cctvMonitor.streamError = getWebcamFailureMessage(error);
+                updateCctvPanel();
+                return false;
+            }
+
+            updateCctvPanel();
+            return true;
+        }
+
+        function stopDemoCctvFeed() {
+            if (app.cctvMonitor.demoRafId) {
+                cancelAnimationFrame(app.cctvMonitor.demoRafId);
+                app.cctvMonitor.demoRafId = null;
+            }
+
+            if (app.cctvMonitor.demoStream) {
+                app.cctvMonitor.demoStream.getTracks().forEach(track => track.stop());
+                app.cctvMonitor.demoStream = null;
+            }
+
+            app.cctvMonitor.demoCanvas = null;
+            app.cctvMonitor.demoCtx = null;
+            app.cctvMonitor.demoStartAt = 0;
+        }
+
+        function drawDemoCctvFrame(camera, now) {
+            const canvas = app.cctvMonitor.demoCanvas;
+            const ctx = app.cctvMonitor.demoCtx;
+            if (!canvas || !ctx || !camera) return;
+
+            const w = canvas.width;
+            const h = canvas.height;
+            const elapsed = (now - app.cctvMonitor.demoStartAt) / 1000;
+            const isFrontDoor = camera.name.toLowerCase().includes('front');
+
+            // Background and floor
+            ctx.fillStyle = isFrontDoor ? '#111827' : '#0f172a';
+            ctx.fillRect(0, 0, w, h);
+            ctx.fillStyle = isFrontDoor ? '#1f2937' : '#1e293b';
+            ctx.fillRect(0, h * 0.62, w, h * 0.38);
+
+            // Camera area
+            ctx.fillStyle = isFrontDoor ? '#374151' : '#334155';
+            ctx.fillRect(w * 0.18, h * 0.2, w * 0.64, h * 0.42);
+
+            // Moving object (person near front door, car near garage)
+            if (isFrontDoor) {
+                const x = ((elapsed * 95) % (w + 120)) - 60;
+                const y = h * 0.67;
+                ctx.fillStyle = '#f59e0b';
+                ctx.beginPath();
+                ctx.arc(x, y - 34, 12, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#60a5fa';
+                ctx.fillRect(x - 9, y - 24, 18, 28);
+                ctx.fillStyle = '#e5e7eb';
+                ctx.fillRect(x - 14, y + 4, 10, 24);
+                ctx.fillRect(x + 4, y + 4, 10, 24);
+            } else {
+                const x = w - (((elapsed * 130) % (w + 220)) - 110);
+                const y = h * 0.71;
+                ctx.fillStyle = '#ef4444';
+                ctx.fillRect(x - 60, y - 24, 120, 36);
+                ctx.fillStyle = '#93c5fd';
+                ctx.fillRect(x - 42, y - 18, 50, 16);
+                ctx.fillStyle = '#111827';
+                ctx.beginPath();
+                ctx.arc(x - 38, y + 14, 10, 0, Math.PI * 2);
+                ctx.arc(x + 38, y + 14, 10, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // Timestamp and overlays
+            const timeText = new Date().toLocaleTimeString();
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+            ctx.fillRect(20, 18, 310, 70);
+            ctx.fillStyle = '#e5e7eb';
+            ctx.font = 'bold 22px Arial';
+            ctx.fillText(camera.name, 34, 46);
+            ctx.font = '16px Arial';
+            ctx.fillText(`${timeText}  •  DEMO`, 34, 72);
+
+            // Motion indicator
+            const pulse = 0.45 + Math.abs(Math.sin(elapsed * 2.2)) * 0.55;
+            ctx.fillStyle = `rgba(239, 68, 68, ${pulse})`;
+            ctx.beginPath();
+            ctx.arc(w - 34, 34, 10, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        function startDemoCctvFeed(selected) {
+            const liveVideo = document.getElementById('cctv-live-video');
+            if (!selected || !liveVideo) return;
+
+            stopDemoCctvFeed();
+            app.cctvMonitor.streamMode = 'demo';
+            app.cctvMonitor.streamState = 'connecting';
+            app.cctvMonitor.streamError = '';
+            app.cctvMonitor.activeStreamUrl = `demo:${selected.id}`;
+
+            const canvas = document.createElement('canvas');
+            canvas.width = 960;
+            canvas.height = 540;
+            const ctx = canvas.getContext('2d');
+            if (!ctx || typeof canvas.captureStream !== 'function') {
+                app.cctvMonitor.streamState = 'error';
+                app.cctvMonitor.streamError = 'Demo feed unavailable in this browser.';
+                updateCctvPanel();
+                return;
+            }
+
+            app.cctvMonitor.demoCanvas = canvas;
+            app.cctvMonitor.demoCtx = ctx;
+            app.cctvMonitor.demoStartAt = performance.now();
+
+            const selectedId = selected.id;
+            const render = now => {
+                const current = getSelectedCctvCamera();
+                if (!current || current.id !== selectedId || app.cctvMonitor.streamMode !== 'demo') {
+                    return;
+                }
+
+                drawDemoCctvFrame(current, now);
+                app.cctvMonitor.demoRafId = requestAnimationFrame(render);
+            };
+
+            drawDemoCctvFrame(selected, app.cctvMonitor.demoStartAt);
+            app.cctvMonitor.demoRafId = requestAnimationFrame(render);
+
+            const stream = canvas.captureStream(20);
+            app.cctvMonitor.demoStream = stream;
+            liveVideo.srcObject = stream;
+            liveVideo.play().catch(() => {});
+
+            app.cctvMonitor.streamState = 'live';
+            updateCctvPanel();
+        }
+
+        function setupCctvVideoEvents() {
+            const liveVideo = document.getElementById('cctv-live-video');
+            if (!liveVideo || liveVideo.dataset.bound === '1') return;
+
+            liveVideo.dataset.bound = '1';
+
+            liveVideo.addEventListener('playing', () => {
+                if (app.cctvMonitor.streamState !== 'idle') {
+                    app.cctvMonitor.streamState = 'live';
+                    app.cctvMonitor.streamError = '';
+                    updateCctvPanel();
+                }
+            });
+
+            liveVideo.addEventListener('waiting', () => {
+                if (app.cctvMonitor.streamState === 'live') {
+                    app.cctvMonitor.streamState = 'connecting';
+                    updateCctvPanel();
+                }
+            });
+
+            liveVideo.addEventListener('error', () => {
+                app.cctvMonitor.streamState = 'error';
+                app.cctvMonitor.streamError = 'Unable to play stream. Check camera URL, network, and CORS.';
+                updateCctvPanel();
+            });
+
+            const liveImage = document.getElementById('cctv-live-image');
+            if (liveImage && liveImage.dataset.bound !== '1') {
+                liveImage.dataset.bound = '1';
+
+                liveImage.addEventListener('load', () => {
+                    if (app.cctvMonitor.streamState !== 'idle') {
+                        app.cctvMonitor.streamState = 'live';
+                        app.cctvMonitor.streamError = '';
+                        updateCctvPanel();
+                    }
+                });
+
+                liveImage.addEventListener('error', () => {
+                    app.cctvMonitor.streamState = 'error';
+                    app.cctvMonitor.streamError = 'Unable to load MJPEG stream. Check URL and camera network.';
+                    updateCctvPanel();
+                });
+            }
+
+            const placeholder = document.getElementById('cctv-live-placeholder');
+            if (placeholder && placeholder.dataset.bound !== '1') {
+                placeholder.dataset.bound = '1';
+                placeholder.classList.add('cursor-pointer');
+                placeholder.title = 'Tap to retry webcam';
+                placeholder.addEventListener('click', () => syncCctvFeed(true));
+            }
+        }
+
+        function selectCctvCamera(id) {
+            app.cctvMonitor.selectedCameraId = id;
+            syncCctvFeed(true);
+            updateCctvPanel();
+        }
+
+        function syncCctvFeed(forceReload = false) {
+            const selected = getSelectedCctvCamera();
+            if (!selected) {
+                stopCctvFeed();
+                return;
+            }
+
+            const active = selected.status.on ? selected : getOnCctvCamera();
+            if (!active) {
+                stopCctvFeed();
+                return;
+            }
+
+            if (app.cctvMonitor.selectedCameraId !== active.id) {
+                app.cctvMonitor.selectedCameraId = active.id;
+                forceReload = true;
+            }
+
+            startCctvFeed(active, forceReload).catch(() => {});
+        }
+
+        function destroyCctvPlayer() {
+            stopWebcamCctvFeed();
+            stopDemoCctvFeed();
+
+            if (app.cctvMonitor.hls) {
+                app.cctvMonitor.hls.destroy();
+                app.cctvMonitor.hls = null;
+            }
+
+            const liveVideo = document.getElementById('cctv-live-video');
+            if (liveVideo) {
+                liveVideo.pause();
+                liveVideo.removeAttribute('src');
+                liveVideo.srcObject = null;
+                liveVideo.load();
+            }
+
+            const liveImage = document.getElementById('cctv-live-image');
+            if (liveImage) {
+                liveImage.removeAttribute('src');
+            }
+            app.cctvMonitor.activeStreamUrl = '';
+            app.cctvMonitor.streamMode = 'none';
+        }
+
+        async function startCctvFeed(selected = getSelectedCctvCamera(), forceReload = false) {
+            if (!selected) return;
+
+            const preferredMode = app.cctvMonitor.feedPreference || 'auto';
+            const sameWebcamFeed = app.cctvMonitor.streamMode === 'webcam'
+                && app.cctvMonitor.activeStreamUrl === `webcam:${selected.id}`
+                && (app.cctvMonitor.streamState === 'live' || app.cctvMonitor.streamState === 'connecting');
+            const sameDemoFeed = app.cctvMonitor.streamMode === 'demo'
+                && app.cctvMonitor.activeStreamUrl === `demo:${selected.id}`
+                && (app.cctvMonitor.streamState === 'live' || app.cctvMonitor.streamState === 'connecting');
+
+            if (!forceReload && ((preferredMode !== 'demo' && sameWebcamFeed) || (preferredMode === 'demo' && sameDemoFeed))) {
+                return;
+            }
+
+            if (preferredMode === 'demo') {
+                startDemoCctvFeed(selected);
+                return;
+            }
+
+            const webcamOk = await startWebcamCctvFeed(selected);
+            if (!webcamOk && preferredMode === 'auto') {
+                startDemoCctvFeed(selected);
+                logActivity(`Webcam unavailable for ${selected.name}; switched to DEMO feed`);
+            }
+        }
+
+        function stopCctvFeed() {
+            stopCctvRecording(false);
+            destroyCctvPlayer();
+            app.cctvMonitor.streamState = 'idle';
+            app.cctvMonitor.streamError = '';
+            updateCctvPanel();
+        }
+
+        function recordCctvClip() {
+            const selected = getSelectedCctvCamera();
+            const liveVideo = document.getElementById('cctv-live-video');
+            if (!selected || !liveVideo) return;
+
+            if (!selected.status.on) {
+                logActivity(`Turn ON ${selected.name} before recording`);
+                return;
+            }
+
+            if (app.cctvMonitor.streamState !== 'live') {
+                logActivity('Live CCTV stream not ready for recording');
+                return;
+            }
+
+            if (app.cctvMonitor.isRecording) return;
+
+            if (typeof MediaRecorder === 'undefined') {
+                logActivity('Recording unsupported in this browser');
+                return;
+            }
+
+            if (app.cctvMonitor.streamMode === 'mjpeg') {
+                logActivity('MJPEG recording in browser is limited. Use MP4/HLS stream for recording.');
+                return;
+            }
+
+            let recordingStream;
+
+            // Prefer cloning srcObject for demo/live MediaStream sources.
+            if (liveVideo.srcObject && typeof liveVideo.srcObject.getVideoTracks === 'function' && liveVideo.srcObject.getVideoTracks().length > 0) {
+                if (typeof liveVideo.srcObject.clone === 'function') {
+                    recordingStream = liveVideo.srcObject.clone();
+                }
+            }
+
+            if (!recordingStream) {
+                const captureFn = liveVideo.captureStream || liveVideo.mozCaptureStream;
+                if (!captureFn) {
+                    logActivity('Browser cannot capture video stream for recording');
+                    return;
+                }
+
+                try {
+                    recordingStream = captureFn.call(liveVideo);
+                } catch {
+                    logActivity('Unable to capture CCTV stream for recording');
+                    return;
+                }
+            }
+
+            if (!recordingStream || !recordingStream.getVideoTracks().length) {
+                logActivity('No video track available for recording');
+                return;
+            }
+
+            let recorder;
+            try {
+                recorder = new MediaRecorder(recordingStream, { mimeType: 'video/webm;codecs=vp8' });
+            } catch {
+                try {
+                    recorder = new MediaRecorder(recordingStream);
+                } catch {
+                    recordingStream.getTracks().forEach(track => track.stop());
+                    logActivity('Unable to start recording on this device');
+                    return;
+                }
+            }
+
+            const chunks = [];
+            app.cctvMonitor.recorder = recorder;
+            app.cctvMonitor.recordingStream = recordingStream;
+            app.cctvMonitor.isRecording = true;
+            const startedAt = Date.now();
+
+            recorder.ondataavailable = event => {
+                if (event.data.size > 0) chunks.push(event.data);
+            };
+
+            recorder.onstop = () => {
+                app.cctvMonitor.isRecording = false;
+                app.cctvMonitor.recorder = null;
+
+                if (app.cctvMonitor.recordStopTimer) {
+                    clearTimeout(app.cctvMonitor.recordStopTimer);
+                    app.cctvMonitor.recordStopTimer = null;
+                }
+
+                if (app.cctvMonitor.recordingStream) {
+                    app.cctvMonitor.recordingStream.getTracks().forEach(track => track.stop());
+                    app.cctvMonitor.recordingStream = null;
+                }
+
+                if (!chunks.length) {
+                    updateCctvPanel();
+                    return;
+                }
+
+                const durationSec = Math.max(1, Math.round((Date.now() - startedAt) / 1000));
+                const blob = new Blob(chunks, { type: 'video/webm' });
+                const url = URL.createObjectURL(blob);
+
+                app.cctvMonitor.recordings.unshift({
+                    id: Date.now(),
+                    cameraId: selected.id,
+                    cameraName: selected.name,
+                    time: new Date().toLocaleTimeString(),
+                    durationSec,
+                    url
+                });
+
+                if (app.cctvMonitor.recordings.length > 12) {
+                    const removed = app.cctvMonitor.recordings.pop();
+                    URL.revokeObjectURL(removed.url);
+                }
+
+                updateCctvRecordingCounts();
+                logActivity(`${selected.name} recorded ${durationSec}s clip`);
+                updateCctvPanel();
+            };
+
+            recorder.start();
+            logActivity(`${selected.name} recording started`);
+            updateCctvPanel();
+
+            app.cctvMonitor.recordStopTimer = setTimeout(() => {
+                if (app.cctvMonitor.recorder === recorder && recorder.state !== 'inactive') {
+                    recorder.stop();
+                }
+            }, 8000);
+        }
+
+        function stopCctvRecording(logAction = true) {
+            if (app.cctvMonitor.recordStopTimer) {
+                clearTimeout(app.cctvMonitor.recordStopTimer);
+                app.cctvMonitor.recordStopTimer = null;
+            }
+
+            const recorder = app.cctvMonitor.recorder;
+            if (!recorder || recorder.state === 'inactive') return;
+
+            recorder.stop();
+            if (logAction) {
+                logActivity('CCTV recording stopped');
+            }
+        }
+
+        function clearCctvRecordings() {
+            app.cctvMonitor.recordings.forEach(recording => URL.revokeObjectURL(recording.url));
+            app.cctvMonitor.recordings = [];
+            updateCctvRecordingCounts();
+            updateCctvPanel();
+            logActivity('CCTV recordings cleared');
+        }
+
+        function updateCctvRecordingCounts() {
+            getCctvDevices().forEach(camera => {
+                camera.status.recordings = app.cctvMonitor.recordings.filter(r => r.cameraId === camera.id).length;
+            });
+        }
+
+        function updateCctvPanel() {
+            const tabsEl = document.getElementById('cctv-camera-tabs');
+            const liveStateEl = document.getElementById('cctv-live-state');
+            const liveVideoEl = document.getElementById('cctv-live-video');
+            const liveImageEl = document.getElementById('cctv-live-image');
+            const placeholderEl = document.getElementById('cctv-live-placeholder');
+            const liveBadgeEl = document.getElementById('cctv-live-badge');
+            const recordingsEl = document.getElementById('cctv-recordings');
+            const recordBtnEl = document.getElementById('cctv-record-btn');
+            const stopBtnEl = document.getElementById('cctv-stop-record-btn');
+            const clearBtnEl = document.getElementById('cctv-clear-btn');
+            const recStatusEl = document.getElementById('cctv-recording-status');
+
+            const cctvs = getCctvDevices();
+            if (!cctvs.length) return;
+
+            if (!cctvs.some(d => d.id === app.cctvMonitor.selectedCameraId)) {
+                app.cctvMonitor.selectedCameraId = cctvs[0].id;
+            }
+
+            const selected = getSelectedCctvCamera();
+            if (!selected) return;
+
+            const selectedOn = selected.status.on;
+            const activeMode = app.cctvMonitor.streamMode;
+            const streamLive = app.cctvMonitor.streamState === 'live';
+            const selectedRecordings = app.cctvMonitor.recordings.filter(r => r.cameraId === selected.id);
+
+            if (tabsEl) {
+                tabsEl.innerHTML = cctvs.map(camera => `
+                    <button onclick="selectCctvCamera(${camera.id})" class="px-4 py-2 rounded-xl text-sm font-semibold transition-all ${camera.id === selected.id ? 'bg-white/30 ring-2 ring-white/40' : 'bg-white/15 hover:bg-white/25'}">
+                        ${camera.name} ${camera.status.on ? '●' : '○'} • ${camera.status.recordings || 0} clips
+                    </button>
+                `).join('');
+            }
+
+            if (liveStateEl) {
+                const label = !selectedOn ? 'OFF'
+                    : (activeMode === 'webcam' && streamLive) ? 'WEBCAM LIVE'
+                    : (activeMode === 'demo' && streamLive) ? 'DEMO LIVE'
+                    : (activeMode === 'webcam') ? 'WEBCAM'
+                    : (activeMode === 'demo') ? 'DEMO'
+                    : app.cctvMonitor.streamState === 'connecting' ? 'CONNECTING'
+                    : app.cctvMonitor.streamState === 'error' ? 'ERROR'
+                    : 'UNAVAILABLE';
+
+                const toneClass = (label === 'WEBCAM LIVE' || label === 'DEMO LIVE')
+                    ? 'status-on'
+                    : (label === 'OFF' ? 'status-off' : (label === 'ERROR' ? 'status-off' : 'text-yellow-300 font-bold'));
+
+                liveStateEl.textContent = `${selected.name}: ${label}`;
+                liveStateEl.className = `text-sm font-bold ${toneClass}`;
+            }
+
+            if (liveVideoEl && liveImageEl && placeholderEl && liveBadgeEl) {
+                const hasPlayableSource = activeMode === 'webcam' || activeMode === 'demo';
+                if (selectedOn && hasPlayableSource && streamLive) {
+                    liveVideoEl.classList.remove('hidden');
+                    liveImageEl.classList.add('hidden');
+                    placeholderEl.classList.add('hidden');
+                    liveBadgeEl.classList.remove('hidden');
+                } else {
+                    liveVideoEl.classList.add('hidden');
+                    liveImageEl.classList.add('hidden');
+                    placeholderEl.classList.remove('hidden');
+                    liveBadgeEl.classList.add('hidden');
+
+                    if (!selectedOn) {
+                        placeholderEl.textContent = `${selected.name} is OFF. Turn it ON for live footage.`;
+                    } else if (app.cctvMonitor.streamError) {
+                        placeholderEl.textContent = app.cctvMonitor.streamError;
+                    } else if (app.cctvMonitor.streamState === 'connecting') {
+                        placeholderEl.textContent = activeMode === 'demo' ? 'Starting demo CCTV feed...' : 'Connecting to webcam...';
+                    } else if (activeMode === 'demo') {
+                        placeholderEl.textContent = `Demo feed active for ${selected.name}.`;
+                    } else if (activeMode === 'webcam') {
+                        placeholderEl.textContent = `Starting webcam feed for ${selected.name}...`;
+                    } else {
+                        placeholderEl.textContent = 'Live footage unavailable right now.';
+                    }
+                }
+            }
+
+            const feedModeSelect = document.getElementById('cctv-feed-mode');
+            if (feedModeSelect && feedModeSelect.value !== (app.cctvMonitor.feedPreference || 'auto')) {
+                feedModeSelect.value = app.cctvMonitor.feedPreference || 'auto';
+            }
+
+            if (recordBtnEl) {
+                const canRecord = selectedOn && streamLive && !app.cctvMonitor.isRecording;
+                recordBtnEl.disabled = !canRecord;
+                recordBtnEl.classList.toggle('opacity-50', !canRecord);
+                recordBtnEl.classList.toggle('cursor-not-allowed', !canRecord);
+            }
+
+            if (stopBtnEl) {
+                const canStop = app.cctvMonitor.isRecording;
+                stopBtnEl.disabled = !canStop;
+                stopBtnEl.classList.toggle('opacity-50', !canStop);
+                stopBtnEl.classList.toggle('cursor-not-allowed', !canStop);
+            }
+
+            if (clearBtnEl) {
+                const canClear = app.cctvMonitor.recordings.length > 0;
+                clearBtnEl.disabled = !canClear;
+                clearBtnEl.classList.toggle('opacity-50', !canClear);
+                clearBtnEl.classList.toggle('cursor-not-allowed', !canClear);
+            }
+
+            if (recStatusEl) {
+                recStatusEl.textContent = app.cctvMonitor.isRecording
+                    ? `Recording: ${selected.name} (in progress...)`
+                    : 'Recording: Idle';
+            }
+
+            if (recordingsEl) {
+                recordingsEl.innerHTML = selectedRecordings.map(recording => `
+                    <div class="bg-black/30 rounded-xl p-3">
+                        <video src="${recording.url}" controls class="w-full rounded-lg mb-2" preload="metadata"></video>
+                        <div class="text-xs opacity-75">${recording.cameraName}</div>
+                        <div class="text-xs opacity-60">${recording.time} • ${recording.durationSec}s</div>
+                    </div>
+                `).join('') || '<div class="text-sm opacity-60">No recordings for this camera.</div>';
+            }
+        }
+
+        function cleanupCctvResources() {
+            stopCctvFeed();
+            cleanupSecurityAudio();
+            stopBackendPolling();
+            app.cctvMonitor.recordings.forEach(recording => URL.revokeObjectURL(recording.url));
+            app.cctvMonitor.recordings = [];
+            if (app.cctvMonitor.recordStopTimer) {
+                clearTimeout(app.cctvMonitor.recordStopTimer);
+                app.cctvMonitor.recordStopTimer = null;
+            }
+            if (app.cctvMonitor.inputAutoSaveTimer) {
+                clearTimeout(app.cctvMonitor.inputAutoSaveTimer);
+                app.cctvMonitor.inputAutoSaveTimer = null;
+            }
+        }
+
+        // Update device grid
+        function updateDeviceGrid() {
+            const filtered = app.currentRoom === 'all' ? app.devices : app.devices.filter(d => d.room === app.currentRoom);
+            const grid = document.getElementById('device-grid');
+            grid.innerHTML = filtered.map(device => {
+                const isOn = device.status.on;
+                const acTemp = device.status.temp || 22;
+                const acMode = String(device.status.mode || 'cool').toUpperCase();
+                const fanSpeed = device.status.speed || 0;
+                const statusText = device.type === 'lock' ? (isOn ? 'OPEN' : 'LOCKED') : 
+                                 (device.type === 'ac' ? (isOn ? `ON ${acTemp}° ${acMode}` : 'OFF') :
+                                 (device.type === 'fan' ? (isOn ? `ON ${fanSpeed}%` : 'OFF') :
+                                 (device.type === 'cctv' ? (isOn ? 'LIVE' : 'OFF') : 
+                                 (isOn ? 'ON' : 'OFF'))));
+                return `
+                    <div class="device-card glass rounded-3xl p-6 hover:shadow-2xl" onclick="toggleDevice(${device.id})">
+                        <div class="flex items-center justify-between">
+                            <span class="text-3xl">${deviceTemplates[device.type].icon}</span>
+                            <div class="flex-1 ml-4">
+                                <div class="font-bold text-lg">${device.name}</div>
+                                <div class="text-sm opacity-75">${device.room}</div>
+                            </div>
+                            <div class="flex items-center gap-3">
+                                <div class="switch ${isOn ? 'checked' : ''}">
+                                    <div class="switch-knob"></div>
+                                </div>
+                                <span class="font-bold text-lg ${isOn ? 'status-on' : 'status-off'}">${statusText}</span>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // Update energy total
+        function updateEnergy() {
+            const energyEl = document.getElementById('energy-total');
+            if (!energyEl) return;
+            const totalEnergy = app.devices.reduce((sum, d) => sum + (d.status.energy || 0), 0).toFixed(1);
+            energyEl.textContent = `${totalEnergy} kWh`;
+        }
+
+        // Update temperature chart
+        function updateCharts() {
+            const chartEl = document.getElementById('temp-chart');
+            if (!chartEl) return;
+
+            app.tempData.push(22 + (Math.sin(Date.now() / 5000) * 3));
+            if (app.tempData.length > 25) app.tempData.shift();
+
+            if (typeof Plotly === 'undefined') {
+                chartEl.innerHTML = '<div class="text-sm opacity-70 text-center py-12">Chart unavailable (Plotly not loaded).</div>';
+                return;
+            }
+
+            Plotly.react('temp-chart', [{
+                x: app.tempData.map((_, i) => `T${i}`),
+                y: app.tempData,
+                type: 'scatter',
+                mode: 'lines+markers',
+                line: {color: '#3b82f6', width: 3}
+            }], {
+                showlegend: false,
+                margin: {t: 0},
+                height: 350,
+                xaxis: {showgrid: false},
+                yaxis: {showgrid: true, gridcolor: 'rgba(255,255,255,0.1)'},
+                plot_bgcolor: 'transparent',
+                paper_bgcolor: 'transparent'
+            });
+        }
+
+        // Log activity
+        function logActivity(text) {
+            app.activity.unshift({text, time: new Date().toLocaleTimeString()});
+            if (app.activity.length > 12) app.activity.pop();
+            updateActivityLog();
+            updateMainSidebarBadges();
+        }
+
+        // Update activity log
+        function updateActivityLog() {
+            document.getElementById('activity-log').innerHTML = app.activity.map(item => `
+                <div class="glass p-4 rounded-xl flex items-center gap-3 hover:bg-white/20 transition-all">
+                    <div class="w-2 h-2 bg-emerald-400 rounded-full animate-pulse"></div>
+                    <div>
+                        <div class="font-medium">${item.text}</div>
+                        <div class="text-xs opacity-75">${item.time}</div>
+                    </div>
+                </div>
+            `).join('') || '<div class="text-sm opacity-50 text-center py-8">No activity yet...</div>';
+        }
+
+        // Start simulation
+        function startSimulation() {
+            app.simulation = setInterval(() => {
+                if (!app.backend.enabled) {
+                    const randomDevice = app.devices[Math.floor(Math.random() * app.devices.length)];
+                    if (randomDevice && randomDevice.type !== 'sensor' && Math.random() < 0.03) {
+                        toggleDevice(randomDevice.id);
+                    }
+                }
+                simulateSecurityMonitoringTick();
+                updateCharts();
+            }, 2000);
+            logActivity(app.backend.enabled ? 'Live sync started (shared backend mode)' : 'Dashboard simulation started');
+        }
+
+        // Initialize everything
+        window.addEventListener('beforeunload', cleanupCctvResources);
+        window.addEventListener('keydown', event => {
+            if (event.key === 'Escape') {
+                closeMainSidebar();
+            }
+        });
+        initApp();
+    </script>
+</body>
+</html>
