@@ -29,7 +29,7 @@ SEED_DEVICES = [
 ]
 
 DEFAULT_ADMIN_EMAIL = os.environ.get('ADMIN_EMAIL', 'admin@example.com')
-DEFAULT_ADMIN_PASSWORD = os.environ.get('ADMIN_PASSWORD', 'password')
+DEFAULT_ADMIN_PASSWORD = os.environ.get('ADMIN_PASSWORD')
 
 
 def _normalize_email(email):
@@ -51,6 +51,8 @@ def ensure_admin_user(email=DEFAULT_ADMIN_EMAIL, password=DEFAULT_ADMIN_PASSWORD
     password_changed = False
 
     admin = User.query.filter_by(email=email).first()
+    if (not admin or reset_password) and not password:
+        raise ValueError('Set ADMIN_PASSWORD or pass an admin password before creating or resetting the admin account.')
     if not admin:
         admin = User(email=email)
         admin.set_password(password)
@@ -104,6 +106,9 @@ def init_db_func(
     reset_admin_password=False,
     update_existing_devices=False
 ):
+    if reset_admin_password and not admin_password:
+        raise ValueError('Set ADMIN_PASSWORD or pass an admin password before resetting the admin account.')
+
     ensure_schema(reset=reset)
 
     result = {
@@ -114,11 +119,12 @@ def init_db_func(
     }
 
     if seed:
-        result['admin'] = ensure_admin_user(
-            email=admin_email,
-            password=admin_password,
-            reset_password=reset_admin_password
-        )
+        if admin_password:
+            result['admin'] = ensure_admin_user(
+                email=admin_email,
+                password=admin_password,
+                reset_password=reset_admin_password
+            )
         result['devices'] = seed_devices(update_existing=update_existing_devices)
 
     db.session.commit()

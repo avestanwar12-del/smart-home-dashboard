@@ -14,13 +14,18 @@ import time
 import random
 import json
 import os
+import hmac
+import math
+import queue
 import shlex
 import subprocess
+from urllib.parse import urlparse
+from flask_cors import CORS
 
 load_dotenv()
 
 DEFAULT_ADMIN_EMAIL = (os.getenv('ADMIN_EMAIL', 'admin@example.com') or '').strip().lower() or 'admin@example.com'
-DEFAULT_ADMIN_PASSWORD = os.getenv('ADMIN_PASSWORD', 'password')
+DEFAULT_ADMIN_PASSWORD = os.getenv('ADMIN_PASSWORD')
 IOT_SIMULATION_INTERVAL_SECONDS = 3
 
 DEFAULT_DEVICE_SEED = [
@@ -48,6 +53,7 @@ DEFAULT_DEVICE_SEED = [
 
 _iot_simulation_lock = threading.Lock()
 _iot_simulation_thread = None
+_clients_lock = threading.Lock()
 
 
 def _is_truthy(value):
@@ -109,7 +115,7 @@ def _configure_database_with_fallback(flask_app):
 
 def _seed_admin_if_missing():
     existing_admin = User.query.filter_by(email=DEFAULT_ADMIN_EMAIL).first()
-    if existing_admin:
+    if existing_admin or not DEFAULT_ADMIN_PASSWORD:
         return False
 
     admin = User(email=DEFAULT_ADMIN_EMAIL)
@@ -159,9 +165,21 @@ if IS_VERCEL_RUNTIME:
 app.config.from_object(Config)
 auth_required = _is_truthy(os.getenv('AUTH_REQUIRED', '1' if IS_VERCEL_RUNTIME else '0'))
 app.config['LOGIN_DISABLED'] = not auth_required
+if auth_required and not os.getenv('SECRET_KEY'):
+    raise RuntimeError('SECRET_KEY must be configured when AUTH_REQUIRED is enabled.')
+if auth_required and not DEFAULT_ADMIN_PASSWORD:
+    raise RuntimeError('ADMIN_PASSWORD must be configured when AUTH_REQUIRED is enabled.')
 _configure_database_with_fallback(app)
 db.init_app(app)
 migrate = Migrate(app, db)
+
+arduino_origins = [
+    origin.strip()
+    for origin in os.getenv('ARDUINO_CORS_ORIGINS', '').split(',')
+    if origin.strip()
+]
+if arduino_origins:
+    CORS(app, resources={r'/api/arduino/*': {'origins': arduino_origins}})
 
 login_manager = LoginManager()
 login_manager.init_app(app)
@@ -242,11 +260,17 @@ def simulate_iot():
 
 def notify_clients(event, data=None):
     message = json.dumps({'event': event, 'data': data or {}})
-    for client in clients[:]:
+    with _clients_lock:
+        active_clients = tuple(clients)
+    for client in active_clients:
         try:
-            client.write(f"data: {message}\n\n".encode())
-        except:
-            clients.remove(client)
+            client.put_nowait(message)
+        except queue.Full:
+            try:
+                client.get_nowait()
+            except queue.Empty:
+                pass
+            client.put_nowait(message)
 
 
 def start_iot_simulation_once():
@@ -332,13 +356,28 @@ def emit_ir_signal(command, target=None):
 @login_required
 def sse():
     def stream():
-        global clients
-        client = Response()
-        clients.append(client)
-        yield f"data: {json.dumps({'event': 'connected'})}\n\n"
-        while True:
-            time.sleep(0.1)
-    return Response(stream(), mimetype='text/event-stream')
+        client = queue.Queue(maxsize=100)
+        with _clients_lock:
+            clients.append(client)
+        try:
+            yield f"data: {json.dumps({'event': 'connected'})}\n\n"
+            while True:
+                try:
+                    message = client.get(timeout=15)
+                except queue.Empty:
+                    yield ': keep-alive\n\n'
+                else:
+                    yield f'data: {message}\n\n'
+        finally:
+            with _clients_lock:
+                if client in clients:
+                    clients.remove(client)
+
+    return Response(
+        stream(),
+        mimetype='text/event-stream',
+        headers={'Cache-Control': 'no-cache', 'X-Accel-Buffering': 'no'}
+    )
 
 @app.route('/api/devices')
 @login_required
@@ -604,10 +643,13 @@ def ir_command():
 @app.route('/api/set-speed/<int:device_id>', methods=['POST'])
 @login_required
 def set_speed(device_id):
-    data = request.json
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({'error': 'JSON object required'}), 400
+
     speed = data.get('speed', 0)
-    if speed < 0 or speed > 100:
-        return jsonify({'error': 'Speed 0-100'}), 400
+    if isinstance(speed, bool) or not isinstance(speed, int) or not 0 <= speed <= 100:
+        return jsonify({'error': 'Speed must be an integer from 0 to 100'}), 400
     
     device = Device.query.get(device_id)
     if device and device.type == 'fan':
@@ -646,7 +688,13 @@ def login():
         if user and user.check_password(password):
             login_user(user)
             next_page = request.args.get('next', '').strip()
-            if next_page.startswith('/'):
+            parsed_next_page = urlparse(next_page)
+            if (
+                parsed_next_page.path.startswith('/')
+                and not next_page.startswith('//')
+                and not parsed_next_page.netloc
+                and not parsed_next_page.scheme
+            ):
                 return redirect(next_page)
             return redirect(url_for('dashboard'))
 
@@ -654,13 +702,27 @@ def login():
 
     return render_template('login.html', form=form)
 
-# ===== ARDUINO / TINKERCAD BRIDGE =====
-from flask_cors import CORS
-CORS(app)  # Simulator panel ke liye CORS enable karo
+def _arduino_auth_error():
+    if not auth_required:
+        return None
+
+    expected_token = os.getenv('ARDUINO_API_TOKEN', '')
+    if not expected_token:
+        return jsonify({'ok': False, 'error': 'Arduino API token is not configured'}), 503
+
+    supplied_token = request.headers.get('X-Arduino-Token', '')
+    if not hmac.compare_digest(supplied_token, expected_token):
+        return jsonify({'ok': False, 'error': 'Unauthorized'}), 401
+
+    return None
 
 
 @app.route('/api/arduino/command', methods=['POST'])
 def arduino_command():
+    auth_error = _arduino_auth_error()
+    if auth_error:
+        return auth_error
+
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
         data = request.form.to_dict(flat=True) if request.form else {}
@@ -809,16 +871,22 @@ def arduino_command():
 
 @app.route('/api/arduino/sensor', methods=['POST'])
 def arduino_sensor():
+    auth_error = _arduino_auth_error()
+    if auth_error:
+        return auth_error
+
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
         data = request.form.to_dict(flat=True) if request.form else {}
 
-    sensor_type = str(data.get('type', '')).strip().lower()  # 'temp' or 'humidity'
+    sensor_type = str(data.get('type', '')).strip().lower()
     location = str(data.get('location', 'living')).strip().lower()
     try:
         value = float(data.get('value', 0))
     except (TypeError, ValueError):
         return jsonify({'ok': False, 'error': 'Invalid sensor value'}), 400
+    if not math.isfinite(value):
+        return jsonify({'ok': False, 'error': 'Sensor value must be finite'}), 400
 
     # Device name mapping
     name_map = {
@@ -888,7 +956,7 @@ def init_db():
         reset=reset_requested,
         seed=not is_truthy(request.args.get('no_seed', '0')),
         admin_email=request.args.get('admin_email') or os.environ.get('ADMIN_EMAIL', 'admin@example.com'),
-        admin_password=request.args.get('admin_password') or os.environ.get('ADMIN_PASSWORD', 'password'),
+        admin_password=os.environ.get('ADMIN_PASSWORD'),
         reset_admin_password=is_truthy(request.args.get('reset_admin_password', '0')),
         update_existing_devices=is_truthy(request.args.get('update_existing_devices', '0'))
     )
@@ -921,4 +989,8 @@ def initialize_runtime_state():
 initialize_runtime_state()
 
 if __name__ == '__main__':
-    app.run(debug=True, host=os.getenv('FLASK_HOST', '0.0.0.0'), port=int(os.getenv('FLASK_PORT', '5000')))
+    app.run(
+        debug=_is_truthy(os.getenv('FLASK_DEBUG', '0')),
+        host=os.getenv('FLASK_HOST', '127.0.0.1'),
+        port=int(os.getenv('FLASK_PORT', '5000'))
+    )

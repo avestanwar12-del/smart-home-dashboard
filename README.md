@@ -1,7 +1,7 @@
 # Smart Home Automation Dashboard
 
 ## Overview
-Flask dashboard for simulated smart-home devices (lights, fans, AC, locks, CCTV) with login-protected APIs.
+Flask dashboard for simulated smart-home devices (lights, fans, AC, locks, CCTV). Set `AUTH_REQUIRED=1` to require login for protected routes.
 
 Database support:
 - `SQLite` (default fallback)
@@ -31,72 +31,25 @@ Vercel deploys from your repo.
 Add these in Project -> `Settings` -> `Environment Variables`:
 
 ```bash
-AUTH_REQUIRED=0
 DATABASE_URL=postgresql+psycopg2://...
-SECRET_KEY=change-me
+SECRET_KEY=<generate-a-long-random-value>
+ADMIN_EMAIL=admin@example.com
+ADMIN_PASSWORD=<set-a-unique-strong-password>
+AUTH_REQUIRED=1
 DB_FALLBACK_TO_SQLITE=0
-AUTO_BOOTSTRAP_DB_ON_STARTUP=0
+AUTO_BOOTSTRAP_DB_ON_STARTUP=1
 ENABLE_IOT_SIMULATION=0
 ```
 
-### 4. Deploy and initialize database
+Set `SECRET_KEY` and `ADMIN_PASSWORD` to private, unique values in the host's environment settings. Do not use the example placeholders. Startup bootstrap creates missing tables, the initial admin account, and seed devices idempotently.
 
-After first deploy:
-1. Open `https://YOUR-VERCEL-APP.vercel.app/init_db`
-2. Then open:
-   - `https://YOUR-VERCEL-APP.vercel.app/dashboard`
-   - `https://YOUR-VERCEL-APP.vercel.app/mobile`
+After deployment, sign in at `/login`, then open `/dashboard` or `/mobile`.
 
 Notes:
 - Use PostgreSQL on Vercel (do not rely on SQLite in serverless).
 - SSE/background simulation is not reliable in serverless runtime; polling-based dashboard APIs still work.
 
-## Deploy on Netlify (Frontend) + Flask Backend
-
-Netlify hosts the dashboard UI in this setup.  
-Run the Flask API on a backend host (for example Render/Railway/Fly.io) and connect it from Netlify.
-
-### 1. Deploy Flask backend first
-
-Set at least these env vars on backend:
-```bash
-AUTH_REQUIRED=0
-DATABASE_URL=postgresql+psycopg2://...
-SECRET_KEY=change-me
-```
-
-Then run schema/seed once (from backend shell or CI):
-```bash
-python db_init.py
-```
-
-### 2. Deploy frontend to Netlify
-
-This repo already includes `netlify.toml` + `scripts/build-netlify.sh`:
-- Build command creates `dist/` (desktop + mobile + static assets)
-- Build command also generates `dist/_redirects`
-- Publish directory is `dist`
-
-So in Netlify:
-1. Import this repo
-2. Keep default settings (Netlify reads `netlify.toml`)
-3. In Site settings -> Environment variables, add:
-   - `BACKEND_API_URL=https://YOUR-FLASK-BACKEND`
-4. Trigger deploy (or redeploy)
-
-### 3. Connect Netlify UI to your backend API
-
-After `BACKEND_API_URL` is set, open normally:
-- `https://YOUR-NETLIFY-SITE.netlify.app/`
-- `https://YOUR-NETLIFY-SITE.netlify.app/mobile/`
-
-Optional fallback (if env var not set yet): use `api_base` query
-```text
-https://YOUR-NETLIFY-SITE.netlify.app/?api_base=https://YOUR-FLASK-BACKEND
-https://YOUR-NETLIFY-SITE.netlify.app/mobile/?api_base=https://YOUR-FLASK-BACKEND
-```
-
-The dashboard stores `api_base` in browser localStorage, so you only need to pass it once per browser.
+The Flask app serves its UI directly. This repository does not include a Netlify build configuration or the standalone Arduino serial bridge script; deploy the Flask app on a Python-capable host.
 
 ## Database Setup (Proper PostgreSQL Flow)
 
@@ -110,7 +63,7 @@ brew services start postgresql
 Or Docker:
 ```bash
 docker run --name smart-home-postgres \
-  -e POSTGRES_PASSWORD=password \
+  -e POSTGRES_PASSWORD=replace-with-a-strong-password \
   -p 5432:5432 \
   -d postgres:16
 ```
@@ -148,13 +101,21 @@ export POSTGRES_DB="smart_home_db"
 ```
 
 ### 5. Initialize/Seed Schema (Safe by Default)
+For a protected deployment, configure a unique admin password before initializing:
+```bash
+export ADMIN_EMAIL="admin@example.com"
+export ADMIN_PASSWORD="replace-with-a-unique-strong-password"
+```
+
+Set `SECRET_KEY` as well before starting with `AUTH_REQUIRED=1`.
+
 ```bash
 venv/bin/python db_init.py
 ```
 
 This is idempotent:
 - Creates missing tables
-- Creates admin user if missing
+- Creates the admin user if missing and `ADMIN_PASSWORD` is configured
 - Adds missing seed devices
 - Does **not** drop data by default
 
@@ -173,7 +134,7 @@ venv/bin/python db_init.py --update-existing-devices
 ### 6. Run the App
 ```bash
 export FLASK_APP=app
-venv/bin/flask run --host=0.0.0.0 --port=5001 --no-reload
+venv/bin/flask run --host=127.0.0.1 --port=5001 --no-reload
 ```
 
 Auth mode:
@@ -181,7 +142,7 @@ Auth mode:
 # default: open dashboard mode (no login required)
 export AUTH_REQUIRED=0
 
-# optional: require login for dashboard and APIs
+# protected mode: configure SECRET_KEY and ADMIN_PASSWORD first
 export AUTH_REQUIRED=1
 ```
 
@@ -189,55 +150,39 @@ Open:
 - Desktop: `http://127.0.0.1:5001`
 - Mobile: `http://127.0.0.1:5001/mobile`
 
-Login (default seed credentials):
-- Email: `admin@example.com`
-- Password: `password`
+## Arduino API
 
-## Arduino UNO Serial Bridge (USB to Flask)
+The standalone USB serial bridge script is not included. A device or trusted client can send JSON directly:
 
-If UNO is connected over USB (no direct Wi-Fi on UNO), use the bridge script:
-
-### 1. Keep Flask running
-```bash
-venv/bin/flask run --host=0.0.0.0 --port=5001 --no-reload
-```
-
-### 2. List serial ports
-```bash
-venv/bin/python arduino_serial_bridge.py --list-ports
-```
-
-### 3. Start bridge
-```bash
-venv/bin/python arduino_serial_bridge.py --port /dev/tty.usbmodem1101 --baud 9600 --base-url http://127.0.0.1:5001
-```
-
-If `--port` is omitted, bridge auto-selects a likely USB serial port.
-
-### 4. Arduino serial line format
-Command lines:
-```text
-CMD,LED1,ON
-CMD,FAN,SPEED_70
-CMD,LOCK,LOCK
-```
-
-Sensor lines:
-```text
-SENSOR,temp,living,27.8
-SENSOR,humidity,living,51.2
-```
-
-JSON lines are also supported:
 ```json
 {"cmd":"LED1","action":"ON"}
+```
+
+```bash
+curl -X POST http://127.0.0.1:5001/api/arduino/command \
+  -H 'Content-Type: application/json' \
+  -d '{"cmd":"LED1","action":"ON"}'
+```
+
+Sensor updates use `/api/arduino/sensor`:
+```json
 {"type":"temp","location":"living","value":27.8}
 ```
 
+For deployments with `AUTH_REQUIRED=1`, configure `ARDUINO_API_TOKEN` and send it in an `X-Arduino-Token` header:
+
+```bash
+curl -X POST https://YOUR-FLASK-APP/api/arduino/command \
+  -H 'Content-Type: application/json' \
+  -H 'X-Arduino-Token: YOUR_CONFIGURED_TOKEN' \
+  -d '{"cmd":"LED1","action":"ON"}'
+```
+
+Set `ARDUINO_CORS_ORIGINS` only when a browser-based client needs cross-origin access.
+
 ## Notes
-- `/init_db` is login-protected when `AUTH_REQUIRED=1`; in open mode it is accessible without login.
 - If your password contains special URL chars (`@`, `#`, `%`), URL-encode it in `DATABASE_URL`.
-- To verify DB URL at runtime, check `config.py` resolution order:
+- Database configuration resolution order:
   1. `DATABASE_URL`
   2. `POSTGRES_*` env parts
   3. `sqlite:///smart_home.db`
