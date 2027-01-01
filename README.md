@@ -241,3 +241,23 @@ JSON lines are also supported:
   1. `DATABASE_URL`
   2. `POSTGRES_*` env parts
   3. `sqlite:///smart_home.db`
+## Install from PyPI
+
+After the `v1.0.0` release is published to PyPI, install and run the dashboard with:
+
+```bash
+python -m pip install smart-home-dashboard
+python -m smart_home_dashboard
+```
+
+By default the app listens on `0.0.0.0:5000`. Configure `FLASK_HOST`, `FLASK_PORT`,
+`SECRET_KEY`, and `DATABASE_URL` with environment variables for your deployment.
+Set `ADMIN_EMAIL` and `ADMIN_PASSWORD` before starting the app in a real deployment.
+
+## Release and PyPI publishing
+
+Publishing a GitHub release triggers `.github/workflows/publish-pypi.yml`, which builds
+the wheel and source distribution and publishes them to PyPI using trusted publishing.
+Before the first release, configure a PyPI pending trusted publisher with owner
+`avestanwar12-del`, repository `smart-home-dashboard`, workflow `publish-pypi.yml`,
+and environment `pypi`. No PyPI token needs to be stored in GitHub.
