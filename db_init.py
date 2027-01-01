@@ -1,9 +1,5 @@
-if __package__:
-    from .app import app, db
-    from .models import Device, User
-else:
-    from app import app, db
-    from models import Device, User
+from app import app, db
+from models import Device, User
 import argparse
 import json
 import os

@@ -1,12 +1,8 @@
 from flask import Flask, render_template, jsonify, request, Response, redirect, url_for, flash
 from flask_migrate import Migrate
 from flask_login import LoginManager, login_user, logout_user, login_required, current_user
-if __package__:
-    from .models import db, Device, Reading, History, User
-    from .config import Config
-else:
-    from models import db, Device, Reading, History, User
-    from config import Config
+from models import db, Device, Reading, History, User
+from config import Config
 from sqlalchemy import create_engine, text
 from sqlalchemy.exc import SQLAlchemyError
 from wtforms import StringField, PasswordField, validators
@@ -18,12 +14,8 @@ import time
 import random
 import json
 import os
-if __package__:
-    from .models import db, Device, Reading, History, User
-    from .config import Config
-else:
-    from models import db, Device, Reading, History, User
-    from config import Config
+import shlex
+import subprocess
 
 load_dotenv()
 
@@ -883,10 +875,7 @@ def mobile_dashboard():
 @app.route('/init_db')
 @login_required
 def init_db():
-    if __package__:
-        from .db_init import init_db_func
-    else:
-        from db_init import init_db_func
+    from db_init import init_db_func
 
     reset_requested = is_truthy(request.args.get('reset', '0'))
     if reset_requested and not app.debug:
